@@ -7,7 +7,7 @@ import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { useText } from "@/shared/lib/text";
 import { loadQuickActionChoice, useQuickActionChoice } from "./model/quick-action-choice";
 import { currentRecentAgents, quickActionItems, type RecentAgent, withOpenedAgent } from "./model/quick-action-items";
-import { decodeRecentAgents, recentAgentsKey, useOpenedChat } from "./model/recent-agents";
+import { decodeRecentAgents, recentAgentsKey, useAssistAgent, useOpenedChat } from "./model/recent-agents";
 import { publishQuickActions } from "./quick-actions-native";
 
 const NO_IDS: readonly string[] = [];
@@ -61,6 +61,7 @@ export function QuickActionsSync({
 
   useEffect(() => {
     if (!current) return;
+    useAssistAgent.setState({ agent: current[0] ?? null });
     const value = JSON.stringify(current);
     if (value !== saved.current) {
       saved.current = value;

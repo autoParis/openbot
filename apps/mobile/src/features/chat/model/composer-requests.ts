@@ -26,9 +26,14 @@ function isFor(target: ComposerTarget, chat: ComposerChat): boolean {
     : "channelId" in target && target.channelId === chat.id;
 }
 
-export const useComposerRequest = create<{ request: ComposerRequest | null; focus: ComposerTarget | null }>(() => ({
+export const useComposerRequest = create<{
+  request: ComposerRequest | null;
+  focus: ComposerTarget | null;
+  voice: ComposerTarget | null;
+}>(() => ({
   request: null,
   focus: null,
+  voice: null,
 }));
 
 export function requestComposerText(request: ComposerRequest): void {
@@ -59,5 +64,16 @@ export function takeComposerFocus(chat: ComposerChat): boolean {
   const { focus } = useComposerRequest.getState();
   if (!focus || !isFor(focus, chat)) return false;
   useComposerRequest.setState({ focus: null });
+  return true;
+}
+
+export function requestComposerVoice(target: ComposerTarget): void {
+  useComposerRequest.setState({ voice: target });
+}
+
+export function takeComposerVoice(chat: ComposerChat): boolean {
+  const { voice } = useComposerRequest.getState();
+  if (!voice || !isFor(voice, chat)) return false;
+  useComposerRequest.setState({ voice: null });
   return true;
 }

@@ -81,6 +81,7 @@ import {
   deleteComposerFiles,
   takeComposerFocus,
   takeComposerRequest,
+  takeComposerVoice,
   useComposerRequest,
 } from "../model/composer-requests";
 import { type OutboxMessage, outboxChatKey, outboxChatMessage, outboxRowId, outboxTargetKey } from "../model/outbox";
@@ -762,6 +763,11 @@ export function ChatView({
     liveVoiceMissing,
     t,
   ]);
+  const voiceRequest = useComposerRequest((state) => state.voice);
+  useEffect(() => {
+    if (!isFocused || !voiceRequest || !composerVoice?.available || liveOpen) return;
+    if (takeComposerVoice({ kind: target.kind, serverId: target.serverId, id: target.id })) composerVoice.start();
+  }, [isFocused, voiceRequest, composerVoice, liveOpen, target.kind, target.serverId, target.id]);
   const voiceAgentId = voiceAgent?.id;
   const voiceAvatarSeed = voiceAgent?.avatarSeed;
   const voiceAvatarHue = voiceAgent?.avatarHue;

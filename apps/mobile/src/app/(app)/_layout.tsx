@@ -14,12 +14,13 @@ import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-hos
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
 import { OutboxProvider } from "@/features/chat/context/outbox-context";
 import { QueuedMessagesProvider } from "@/features/chat/context/queued-messages-context";
-import { requestComposerText } from "@/features/chat/model/composer-requests";
+import { requestComposerText, requestComposerVoice } from "@/features/chat/model/composer-requests";
 import { setLiveActivityNavigator } from "@/features/live-activity/model/live-activity-link";
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
 import { useNotificationTaps } from "@/features/push-notifications/use-notification-taps";
 import type { QuickActionTarget } from "@/features/quick-actions/model/quick-action-items";
+import { useAssistAgent } from "@/features/quick-actions/model/recent-agents";
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
 import { setQuickActionNavigator } from "@/features/quick-actions/quick-actions-native";
 import { screenOpenProbe } from "@/features/screen-metrics/screen-open-probe";
@@ -193,6 +194,12 @@ function AuthenticatedStack() {
     (target: QuickActionTarget) => {
       if (target.type === "chat") {
         openFromOutside(target.agentId);
+        return;
+      }
+      if (target.type === "assist") {
+        const agent = useAssistAgent.getState().agent;
+        if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
+        openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
         return;
       }
       whenUnlocked(() => {

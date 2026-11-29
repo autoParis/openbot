@@ -9,7 +9,8 @@ export type QuickActionTarget =
   | { type: "routines"; serverId: string }
   | { type: "search" }
   | { type: "share" }
-  | { type: "support" };
+  | { type: "support" }
+  | { type: "assist" };
 
 export interface QuickActionItem {
   id: string;
@@ -33,12 +34,13 @@ function quickActionId(target: QuickActionTarget): string {
     case "search":
     case "share":
     case "support":
+    case "assist":
       return target.type;
   }
 }
 
 export function readQuickActionId(id: string): QuickActionTarget | null {
-  if (id === "search" || id === "share" || id === "support") return { type: id };
+  if (id === "search" || id === "share" || id === "support" || id === "assist") return { type: id };
   const separator = id.indexOf(":");
   const value = id.slice(separator + 1);
   if (separator < 0 || !value) return null;

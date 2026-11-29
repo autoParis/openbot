@@ -15,6 +15,7 @@ import expo.modules.kotlin.records.Record
 private const val QUICK_ACTION_EVENT = "onQuickAction"
 private const val SHORTCUT_ACTION = "run.openbot.mobile.QUICK_ACTION"
 private const val SHORTCUT_ID = "run.openbot.mobile.QUICK_ACTION_ID"
+private const val ASSIST_ID = "assist"
 
 class QuickActionItem : Record {
   @Field val id: String = ""
@@ -76,9 +77,17 @@ class QuickActionsModule : Module() {
   }
 
   private fun takeId(intent: Intent?): String? {
-    if (intent == null || intent.action != SHORTCUT_ACTION) return null
+    if (intent == null) return null
     // Recents starts the task again with its first intent. That shortcut is old.
     if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+    // The assistant gesture (power or home button held) when OpenBot is the default digital assistant
+    // (`plugins/with-android-assistant.js`).
+    if (intent.action == Intent.ACTION_ASSIST || intent.action == Intent.ACTION_VOICE_COMMAND) {
+      // The activity keeps its intent, so a later listener must not start another conversation.
+      intent.action = Intent.ACTION_MAIN
+      return ASSIST_ID
+    }
+    if (intent.action != SHORTCUT_ACTION) return null
     val id = intent.getStringExtra(SHORTCUT_ID) ?: return null
     // The activity keeps its intent, so a later listener must not get the same shortcut again.
     intent.removeExtra(SHORTCUT_ID)

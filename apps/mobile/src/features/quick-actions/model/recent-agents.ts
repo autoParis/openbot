@@ -27,3 +27,5 @@ export const useOpenedChat = create<{ agentId: string | null }>(() => ({ agentId
 export function noteChatOpened(agentId: string): void {
   useOpenedChat.setState({ agentId });
 }
+
+export const useAssistAgent = create<{ agent: RecentAgent | null }>(() => ({ agent: null }));
