@@ -18,7 +18,11 @@ module.exports = ({ config }) => {
     return {
       ...config,
       name: "OpenBot Test",
-      android: { ...config.android, package: `${config.android?.package ?? "run.openbot.mobile"}.test` },
+      android: {
+        ...config.android,
+        package: `${config.android?.package ?? "run.openbot.mobile"}.test`,
+        versionCode: Number(process.env.OPENBOT_ANDROID_VERSION_CODE) || config.android?.versionCode,
+      },
       updates: { ...config.updates, enabled: false },
     };
   }
