@@ -7,15 +7,14 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
-import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 
 private const val QUICK_ACTION_EVENT = "onQuickAction"
-private const val SHORTCUT_ACTION = "run.openbot.mobile.QUICK_ACTION"
-private const val SHORTCUT_ID = "run.openbot.mobile.QUICK_ACTION_ID"
+internal const val SHORTCUT_ACTION = "run.openbot.mobile.QUICK_ACTION"
+internal const val SHORTCUT_ID = "run.openbot.mobile.QUICK_ACTION_ID"
 private const val ASSIST_ID = "assist"
 
 class QuickActionItem : Record {
@@ -67,38 +66,21 @@ class QuickActionsModule : Module() {
       receive(intent)
     }
 
-    AsyncFunction("setAssistWindow") { translucent: Boolean, promise: Promise ->
-      assistWindow = translucent
-      val activity = appContext.currentActivity
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || activity == null) {
-        promise.resolve(false)
-      } else {
-        activity.runOnUiThread { promise.resolve(activity.setTranslucent(translucent)) }
-      }
+    Function("closeAssist") {
+      runOnMain { AssistBridge.session?.get()?.close() }
     }
 
-    Function("leaveAssist") {
-      assistWindow = false
-      appContext.currentActivity?.let { activity -> activity.runOnUiThread { activity.moveTaskToBack(true) } }
-      Unit
+    Function("openAppFromAssist") { shortcutId: String? ->
+      runOnMain { AssistBridge.session?.get()?.openApp(shortcutId) }
     }
   }
 
-  @Volatile private var assistWindow = false
-
-  private fun setWindowTranslucent(translucent: Boolean) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-    val activity = appContext.currentActivity ?: return
-    activity.runOnUiThread { activity.setTranslucent(translucent) }
+  private fun runOnMain(block: () -> Unit) {
+    android.os.Handler(android.os.Looper.getMainLooper()).post(block)
   }
 
   private fun receive(intent: Intent?) {
-    if (isAssist(intent)) {
-      assistWindow = true
-      setWindowTranslucent(true)
-    } else if (!assistWindow) {
-      setWindowTranslucent(false)
-    }
+    appContext.currentActivity?.let { AssistBridge.noteActivity(it) }
     val id = synchronized(lock) {
       takeId(intent)?.let { pending = it }
       if (!listening) return

@@ -1,6 +1,6 @@
 {
   "name": "@openbot/mobile",
-  "main": "expo-router/entry",
+  "main": "./index.js",
   "version": "1.4.15",
   "expo": {
     "install": {

@@ -19,7 +19,7 @@ import { setLiveActivityNavigator } from "@/features/live-activity/model/live-ac
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
 import { useNotificationTaps } from "@/features/push-notifications/use-notification-taps";
-import { noteAssist, openAssistInApp, startAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
+import { noteAssist, noteAssistAgent, openAssistInApp } from "@/features/quick-actions/model/assist-overlay";
 import type { QuickActionTarget } from "@/features/quick-actions/model/quick-action-items";
 import { waitForAssistAgent } from "@/features/quick-actions/model/recent-agents";
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
@@ -199,8 +199,9 @@ function AuthenticatedStack() {
         return;
       }
       if (target.type === "assist") {
-        void Promise.all([waitForAssistAgent(ASSIST_AGENT_WAIT_MS), startAssistOverlay()]).then(([agent]) => {
+        void waitForAssistAgent(ASSIST_AGENT_WAIT_MS).then((agent) => {
           noteAssist(agent ? `agent ${agent.name}` : "no agent");
+          noteAssistAgent(agent?.agentId ?? null);
           if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
           else openAssistInApp();
           openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);

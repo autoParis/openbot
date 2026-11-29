@@ -230,8 +230,8 @@ export default function RootLayout() {
   );
   const assisting = useAssistOverlay((state) => state.active);
   useEffect(() => {
-    if (!isAndroid) return;
-    void SystemUI.setBackgroundColorAsync(assisting ? "transparent" : canvas).catch(() => undefined);
+    if (!isAndroid || assisting) return;
+    void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
   }, [canvas, assisting]);
   useEffect(() => {
     void untilForeground().then(async () => {
