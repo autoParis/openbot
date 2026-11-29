@@ -1,0 +1,121 @@
+name: Android test release
+
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build even when nothing changed.
+        type: boolean
+        default: false
+  push:
+    branches:
+      - android-assistant
+
+permissions: {}
+
+concurrency:
+  group: android-test-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and release the test APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      CI: "1"
+      EXPO_PUBLIC_APP_ENV: preview
+      OPENBOT_ANDROID_SIDE_BY_SIDE: "1"
+      OPENBOT_ANDROID_VERSION_CODE: ${{ github.run_number }}000
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the official app
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nightly-labs/openbot
+          ref: main
+          path: app
+          persist-credentials: false
+
+      - name: Check out the patch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: android-assistant
+          path: fork
+          fetch-depth: 40
+          persist-credentials: false
+
+      - name: Apply the patch
+        id: patch
+        env:
+          FORCE_BUILD: ${{ github.event_name != 'schedule' || inputs.force }}
+        run: fork/scripts/android-test/release.sh app fork
+
+      - name: Free runner disk
+        if: steps.patch.outputs.build == 'true'
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+
+      - name: Set up Bun
+        if: steps.patch.outputs.build == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Set up Node
+        if: steps.patch.outputs.build == 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: app/.nvmrc
+
+      - name: Set up Java
+        if: steps.patch.outputs.build == 'true'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Give Gradle more memory
+        if: steps.patch.outputs.build == 'true'
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
+          sudo fallocate -l 8G /swapfile-build
+          sudo chmod 600 /swapfile-build
+          sudo mkswap /swapfile-build
+          sudo swapon /swapfile-build
+
+      - name: Install dependencies
+        if: steps.patch.outputs.build == 'true'
+        working-directory: app
+        run: bun install --frozen-lockfile
+
+      - name: Generate the Android project
+        if: steps.patch.outputs.build == 'true'
+        working-directory: app/apps/mobile
+        run: bunx expo prebuild --platform android --clean --no-install
+
+      - name: Build the APK
+        if: steps.patch.outputs.build == 'true'
+        working-directory: app/apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Publish the release
+        if: steps.patch.outputs.build == 'true'
+        env:
+          MARKER: ${{ steps.patch.outputs.marker }}
+          VERSION: ${{ steps.patch.outputs.version }}
+          UPSTREAM: ${{ steps.patch.outputs.upstream_short }}
+          RUN: ${{ github.run_number }}
+        run: |
+          cp app/apps/mobile/android/app/build/outputs/apk/release/app-release.apk openbot-test.apk
+          gh release create "v${VERSION}-test.${RUN}" openbot-test.apk \
+            --repo "$GITHUB_REPOSITORY" --target android-assistant --latest \
+            --title "OpenBot Test ${VERSION} (${UPSTREAM})" \
+            --notes "Official app ${VERSION} with the assistant patch. ${MARKER}"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[3:][].tagName' |
+            while read -r tag; do gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes; done
