@@ -7,14 +7,14 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router/react-naviga
 import { Stack } from "expo-router/stack";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
+import { useThemeColor } from "heroui-native/hooks";
 import { HeroUINativeProvider } from "heroui-native/provider";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useCSSVariable, useUniwind, withUniwind } from "uniwind";
-
 import { MobileAnalyticsLifecycle } from "@/features/analytics/lifecycle";
 import { AppLockOverlay } from "@/features/app-lock/components/app-lock-overlay";
 import { installAppLock } from "@/features/app-lock/model/app-lock";
@@ -25,6 +25,8 @@ import { backgroundRefreshNative } from "@/features/background-refresh/backgroun
 import { loadOnboardingProgress } from "@/features/onboarding/model/onboarding-progress";
 import { resetNotificationAvatars } from "@/features/push-notifications/notification-avatars";
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
+import { AssistOverlay } from "@/features/quick-actions/components/assist-overlay";
+import { useAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
 import { installQuickActions, resetQuickActions } from "@/features/quick-actions/quick-actions-native";
 import { ThemeSweep } from "@/features/settings/components/theme-sweep";
 import { loadAppLanguage } from "@/features/settings/model/app-language";
@@ -132,6 +134,8 @@ function RootNavigator() {
     BLOUB_PRIORITY.splash,
   );
   const blocked = covered || isLoaderPresent;
+  const assisting = useAssistOverlay((state) => state.active);
+  const windowBackground = String(useThemeColor("background"));
 
   useEffect(() => {
     if (loading || session) return;
@@ -149,12 +153,13 @@ function RootNavigator() {
 
   return (
     <SplashContentReadyContext.Provider value={reportContentReady}>
-      <View className="flex-1">
+      <View className="flex-1" style={{ backgroundColor: assisting ? "transparent" : windowBackground }}>
         <View
           className="flex-1"
-          pointerEvents={blocked ? "none" : "auto"}
-          accessibilityElementsHidden={blocked}
-          importantForAccessibility={blocked ? "no-hide-descendants" : "auto"}
+          style={{ opacity: assisting ? 0 : 1 }}
+          pointerEvents={blocked || assisting ? "none" : "auto"}
+          accessibilityElementsHidden={blocked || assisting}
+          importantForAccessibility={blocked || assisting ? "no-hide-descendants" : "auto"}
         >
           {!loading && preferencesReady ? (
             <View className="flex-1" onLayout={session || pathname !== "/" ? reportContentReady : undefined}>
@@ -196,9 +201,15 @@ function RootNavigator() {
             </View>
           ) : null}
         </View>
-        <BloubStage nativeSplashHidden={nativeHidden} onLayout={() => reportArtwork("stage")} />
-        <ThemeSweep />
+        <View
+          pointerEvents={assisting ? "none" : "box-none"}
+          style={[StyleSheet.absoluteFill, { opacity: assisting ? 0 : 1 }]}
+        >
+          <BloubStage nativeSplashHidden={nativeHidden} onLayout={() => reportArtwork("stage")} />
+          <ThemeSweep />
+        </View>
         <UpdateRequiredOverlay />
+        <AssistOverlay />
         <AppLockOverlay />
       </View>
     </SplashContentReadyContext.Provider>
@@ -217,10 +228,11 @@ export default function RootLayout() {
     () => ({ ...DarkTheme, colors: { ...DarkTheme.colors, background: canvas }, fonts: navigationFonts }),
     [canvas],
   );
+  const assisting = useAssistOverlay((state) => state.active);
   useEffect(() => {
     if (!isAndroid) return;
-    void SystemUI.setBackgroundColorAsync(canvas).catch(() => undefined);
-  }, [canvas]);
+    void SystemUI.setBackgroundColorAsync(assisting ? "transparent" : canvas).catch(() => undefined);
+  }, [canvas, assisting]);
   useEffect(() => {
     void untilForeground().then(async () => {
       const firstScreen = [

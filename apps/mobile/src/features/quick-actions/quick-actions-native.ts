@@ -5,6 +5,8 @@ import { type QuickActionItem, type QuickActionTarget, readQuickActionId } from 
 
 declare class QuickActionsModule extends NativeModule<{ onQuickAction: (event: { id: string }) => void }> {
   setItems(items: QuickActionItem[]): Promise<boolean>;
+  setAssistWindow?(translucent: boolean): void;
+  leaveAssist?(): void;
 }
 
 const native = requireOptionalNativeModule<QuickActionsModule>("OpenBotQuickActions");
@@ -39,4 +41,12 @@ export async function publishQuickActions(items: readonly QuickActionItem[]): Pr
 export function resetQuickActions(): void {
   opener.reset();
   void publishQuickActions([]);
+}
+
+export function setAssistWindow(translucent: boolean): void {
+  native?.setAssistWindow?.(translucent);
+}
+
+export function leaveAssist(): void {
+  native?.leaveAssist?.();
 }

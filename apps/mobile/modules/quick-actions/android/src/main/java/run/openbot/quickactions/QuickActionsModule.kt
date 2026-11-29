@@ -65,9 +65,34 @@ class QuickActionsModule : Module() {
     OnNewIntent { intent ->
       receive(intent)
     }
+
+    Function("setAssistWindow") { translucent: Boolean ->
+      assistWindow = translucent
+      setWindowTranslucent(translucent)
+    }
+
+    Function("leaveAssist") {
+      assistWindow = false
+      appContext.currentActivity?.let { activity -> activity.runOnUiThread { activity.moveTaskToBack(true) } }
+      Unit
+    }
+  }
+
+  @Volatile private var assistWindow = false
+
+  private fun setWindowTranslucent(translucent: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+    val activity = appContext.currentActivity ?: return
+    activity.runOnUiThread { activity.setTranslucent(translucent) }
   }
 
   private fun receive(intent: Intent?) {
+    if (isAssist(intent)) {
+      assistWindow = true
+      setWindowTranslucent(true)
+    } else if (!assistWindow) {
+      setWindowTranslucent(false)
+    }
     val id = synchronized(lock) {
       takeId(intent)?.let { pending = it }
       if (!listening) return
@@ -82,7 +107,7 @@ class QuickActionsModule : Module() {
     if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
     // The assistant gesture (power or home button held) when OpenBot is the default digital assistant
     // (`plugins/with-android-assistant.js`).
-    if (intent.action == Intent.ACTION_ASSIST || intent.action == Intent.ACTION_VOICE_COMMAND) {
+    if (isAssist(intent)) {
       // The activity keeps its intent, so a later listener must not start another conversation.
       intent.action = Intent.ACTION_MAIN
       return ASSIST_ID
@@ -93,6 +118,11 @@ class QuickActionsModule : Module() {
     intent.removeExtra(SHORTCUT_ID)
     return id
   }
+
+  private fun isAssist(intent: Intent?): Boolean =
+    intent != null &&
+      (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 &&
+      (intent.action == Intent.ACTION_ASSIST || intent.action == Intent.ACTION_VOICE_COMMAND)
 
   /**
    * Android removes the shortcuts of a launcher activity that the app disables, as when the user

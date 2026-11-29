@@ -46,6 +46,7 @@ import {
   presentChatMessages,
 } from "@/features/chat/model/chat-messages";
 import { answerlessTurnSummaries, chatTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
+import { openAssistInApp, showAssistVoice, useAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
@@ -764,10 +765,41 @@ export function ChatView({
     t,
   ]);
   const voiceRequest = useComposerRequest((state) => state.voice);
+  const assisting = useAssistOverlay((state) => state.active);
+  const [assistChat, setAssistChat] = useState(false);
+  const voiceReady = liveAvailable && (usesGptLive || replyVoiceReady());
   useEffect(() => {
-    if (!isFocused || !voiceRequest || !composerVoice?.available || liveOpen) return;
-    if (takeComposerVoice({ kind: target.kind, serverId: target.serverId, id: target.id })) composerVoice.start();
-  }, [isFocused, voiceRequest, composerVoice, liveOpen, target.kind, target.serverId, target.id]);
+    if (!isFocused || !voiceRequest || !composerVoice?.available) return;
+    if (!takeComposerVoice({ kind: target.kind, serverId: target.serverId, id: target.id })) return;
+    if (liveOpen) {
+      if (assisting) setAssistChat(true);
+      return;
+    }
+    if (!assisting) {
+      composerVoice.start();
+      return;
+    }
+    if (!voiceReady) {
+      openAssistInApp();
+      composerVoice.start();
+      return;
+    }
+    setAssistChat(true);
+    composerVoice.start();
+  }, [
+    isFocused,
+    voiceRequest,
+    composerVoice,
+    liveOpen,
+    assisting,
+    voiceReady,
+    target.kind,
+    target.serverId,
+    target.id,
+  ]);
+  useEffect(() => {
+    if (!assisting) setAssistChat(false);
+  }, [assisting]);
   const voiceAgentId = voiceAgent?.id;
   const voiceAvatarSeed = voiceAgent?.avatarSeed;
   const voiceAvatarHue = voiceAgent?.avatarHue;
@@ -812,6 +844,9 @@ export function ChatView({
   );
   const palette = useMemo(() => voicePalette(voiceColors, dark), [voiceColors, dark]);
   const accent = useMemo(() => voiceAccent(palette), [palette]);
+  useEffect(() => {
+    if (assistChat && composerVoice) showAssistVoice({ voice: composerVoice, avatar: voiceAvatar, palette, accent });
+  }, [assistChat, composerVoice, voiceAvatar, palette, accent]);
   useEffect(() => {
     conversationAnalytics.update(
       isFocused && foregroundVisit,

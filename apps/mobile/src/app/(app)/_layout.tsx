@@ -19,6 +19,7 @@ import { setLiveActivityNavigator } from "@/features/live-activity/model/live-ac
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
 import { useNotificationTaps } from "@/features/push-notifications/use-notification-taps";
+import { openAssistInApp, startAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
 import type { QuickActionTarget } from "@/features/quick-actions/model/quick-action-items";
 import { waitForAssistAgent } from "@/features/quick-actions/model/recent-agents";
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
@@ -198,8 +199,10 @@ function AuthenticatedStack() {
         return;
       }
       if (target.type === "assist") {
+        startAssistOverlay();
         void waitForAssistAgent(ASSIST_AGENT_WAIT_MS).then((agent) => {
           if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
+          else openAssistInApp();
           openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
         });
         return;
