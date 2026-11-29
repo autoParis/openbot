@@ -67,11 +67,12 @@ class QuickActionsModule : Module() {
     }
 
     Function("closeAssist") {
-      runOnMain { AssistBridge.session?.get()?.close() }
+      runOnMain { AssistBridge.closePanel() }
     }
 
     Function("openAppFromAssist") { shortcutId: String? ->
-      runOnMain { AssistBridge.session?.get()?.openApp(shortcutId) }
+      val context = appContext.reactContext?.applicationContext
+      runOnMain { if (context != null) AssistBridge.openApp(context, shortcutId) }
     }
   }
 

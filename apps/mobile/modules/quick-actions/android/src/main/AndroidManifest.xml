@@ -1,5 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <application>
+    <activity
+      android:name="run.openbot.quickactions.AssistActivity"
+      android:theme="@style/OpenBotAssistTheme"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:launchMode="singleTask"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize"
+      android:windowSoftInputMode="adjustResize" />
     <service
       android:name="run.openbot.quickactions.AssistInteractionService"
       android:exported="true"

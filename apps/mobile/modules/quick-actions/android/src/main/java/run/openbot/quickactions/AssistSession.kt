@@ -4,33 +4,30 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.service.voice.VoiceInteractionSession
 import android.util.Log
-import android.view.View
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import com.facebook.react.ReactApplication
-import com.facebook.react.interfaces.fabric.ReactSurface
+import com.facebook.react.ReactActivity
+import com.facebook.react.ReactActivityDelegate
+import com.facebook.react.defaults.DefaultReactActivityDelegate
 import java.lang.ref.WeakReference
 
 private const val TAG = "OpenBotAssist"
-private const val ASSIST_COMPONENT = "OpenBotAssist"
+internal const val ASSIST_COMPONENT = "OpenBotAssist"
 private const val APP_CLOSE_TIMEOUT_MS = 2_000L
 
 /**
- * Keeps track of the app's activity. The assistant panel and the full app run the same JavaScript
- * app, so the panel closes the full app first and the full app opens only after the panel closes.
+ * Keeps track of the app's activities. The assistant panel and the full app run the same JavaScript
+ * app, so only one of them is open at a time: each closes the other before it starts.
  */
 object AssistBridge {
   private var watching = false
   private var activity: WeakReference<Activity>? = null
   private var afterClose: (() -> Unit)? = null
   @Volatile var session: WeakReference<AssistSession>? = null
+  @Volatile var panel: WeakReference<AssistActivity>? = null
 
   fun watchActivities(application: Application) {
     if (watching) return
@@ -61,9 +58,9 @@ object AssistBridge {
     this.activity = WeakReference(activity)
   }
 
-  fun closeApp(then: () -> Unit) {
+  fun closeOpenActivity(then: () -> Unit) {
     val current = activity?.get()
-    if (current == null || current.isDestroyed) {
+    if (current == null || current.isDestroyed || current.isFinishing) {
       then()
       return
     }
@@ -81,108 +78,70 @@ object AssistBridge {
       once()
     }, APP_CLOSE_TIMEOUT_MS)
   }
-}
 
-/** The panel that Android shows over the current app when the user holds the power button. */
-class AssistSession(context: Context) : VoiceInteractionSession(context) {
-  private var surface: ReactSurface? = null
-  private var container: FrameLayout? = null
+  fun closePanel() {
+    val current = panel?.get()
+    if (current != null) current.finish() else session?.get()?.finish()
+  }
 
-  override fun onCreate() {
-    super.onCreate()
-    window.window?.apply {
-      setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-      setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+  fun openApp(context: Context, shortcutId: String?) {
+    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+    if (shortcutId != null) {
+      intent.action = SHORTCUT_ACTION
+      intent.putExtra(SHORTCUT_ID, shortcutId)
+    } else {
+      intent.action = Intent.ACTION_ASSIST
     }
-  }
-
-  override fun onCreateContentView(): View = FrameLayout(context).also { container = it }
-
-  override fun onShow(args: Bundle?, showFlags: Int) {
-    super.onShow(args, showFlags)
-    AssistBridge.session = WeakReference(this)
-    AssistBridge.closeApp { mount() }
-  }
-
-  override fun onHide() {
-    unmount()
-    super.onHide()
-  }
-
-  override fun onBackPressed() {
-    close()
-  }
-
-  fun close() {
-    unmount()
-    finish()
-  }
-
-  fun openApp(shortcutId: String?) {
-    unmount()
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-    if (intent != null) {
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-      if (shortcutId != null) {
-        intent.action = SHORTCUT_ACTION
-        intent.putExtra(SHORTCUT_ID, shortcutId)
-      }
+    closeOpenActivity {
       try {
-        context.startActivity(intent)
+        context.applicationContext.startActivity(intent)
       } catch (error: Exception) {
         Log.w(TAG, "Could not open the app", error)
       }
     }
-    finish()
   }
+}
 
-  private fun mount() {
-    if (surface != null) return
-    val host = (context.applicationContext as? ReactApplication)?.reactHost
-    val target = container
-    if (host == null || target == null) {
-      openAppForAssist()
-      return
-    }
-    try {
-      host.onHostResume(null)
-      val created = host.createSurface(context, ASSIST_COMPONENT, null)
-      surface = created
-      created.start()
-      created.view?.let {
-        (it.parent as? ViewGroup)?.removeView(it)
-        target.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+/** Starts the see-through panel when the user holds the power button. Has no window of its own. */
+class AssistSession(context: Context) : VoiceInteractionSession(context) {
+  override fun onShow(args: Bundle?, showFlags: Int) {
+    super.onShow(args, showFlags)
+    AssistBridge.session = WeakReference(this)
+    AssistBridge.closeOpenActivity {
+      try {
+        startAssistantActivity(Intent(context, AssistActivity::class.java))
+        hide()
+      } catch (error: Exception) {
+        Log.w(TAG, "Could not show the assistant panel", error)
+        AssistBridge.openApp(context, null)
+        finish()
       }
-    } catch (error: Exception) {
-      Log.w(TAG, "Could not show the assistant panel", error)
-      surface = null
-      openAppForAssist()
     }
   }
 
-  private fun openAppForAssist() {
-    val intent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return finish()
-    intent.action = Intent.ACTION_ASSIST
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-      context.startActivity(intent)
-    } catch (error: Exception) {
-      Log.w(TAG, "Could not open the app", error)
-    }
-    finish()
-  }
-
-  private fun unmount() {
-    val current = surface ?: return
-    surface = null
-    try {
-      current.stop()
-      current.view?.let { container?.removeView(it) }
-      current.clear()
-      (context.applicationContext as? ReactApplication)?.reactHost?.onHostPause()
-    } catch (error: Exception) {
-      Log.w(TAG, "Could not stop the assistant panel", error)
-    }
+  override fun onDestroy() {
     if (AssistBridge.session?.get() === this) AssistBridge.session = null
+    super.onDestroy()
+  }
+}
+
+/** The see-through window over the current app. It runs the app in assist mode (`OpenBotAssist`). */
+class AssistActivity : ReactActivity() {
+  override fun getMainComponentName(): String = ASSIST_COMPONENT
+
+  override fun createReactActivityDelegate(): ReactActivityDelegate =
+    DefaultReactActivityDelegate(this, ASSIST_COMPONENT)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    AssistBridge.watchActivities(application)
+    AssistBridge.panel = WeakReference(this)
+    super.onCreate(null)
+  }
+
+  override fun onDestroy() {
+    if (AssistBridge.panel?.get() === this) AssistBridge.panel = null
+    AssistBridge.session?.get()?.finish()
+    super.onDestroy()
   }
 }
