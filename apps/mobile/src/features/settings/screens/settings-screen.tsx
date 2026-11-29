@@ -29,6 +29,7 @@ import { shortcutsSupported } from "@/features/shortcuts/shortcuts-native";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { ProfileAvatar } from "@/shared/components/profile-avatar";
 import { useRefreshedMobileFeature } from "@/shared/lib/mobile-features";
+import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 
 const CREDITS_FRESH_MS = 30_000;
@@ -129,6 +130,11 @@ export function SettingsScreen() {
         <SettingsRow leading={<RowIcon icon={SquareMenu} />} onPress={() => router.push("/settings/quick-actions")}>
           <Typography.Paragraph>{t("mobile.settings.quickActions.title")}</Typography.Paragraph>
         </SettingsRow>
+        {isAndroid ? (
+          <SettingsRow leading={<RowIcon icon={Mic} />} onPress={() => router.push("/settings/assist-agent")}>
+            <Typography.Paragraph>{t("mobile.settings.assistAgent.title")}</Typography.Paragraph>
+          </SettingsRow>
+        ) : null}
         {shortcutsSupported ? (
           <SettingsRow leading={<RowIcon icon={Layers2} />} onPress={() => router.push("/settings/shortcuts")}>
             <Typography.Paragraph>{t("mobile.settings.shortcuts.title")}</Typography.Paragraph>

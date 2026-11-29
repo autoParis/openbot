@@ -573,6 +573,9 @@ export const messages = {
   "mobile.settings.agents.processes.stopTitle": "Arrêter ce programme ?",
   "mobile.settings.agents.processes.stopLabel": "Arrêter le processus {pid}",
   "mobile.settings.quickActions.title": "Menu de l’icône",
+  "mobile.settings.assistAgent.title": "Bouton assistant",
+  "mobile.settings.assistAgent.footer":
+    "Maintenez le bouton d’alimentation pour parler à cet agent. Choisissez d’abord OpenBot comme assistant numérique par défaut dans les réglages Android.",
   "mobile.settings.quickActions.footer":
     "Touchez longuement l’icône OpenBot pour voir ces actions. Vous pouvez en activer {count} au maximum.",
   "mobile.settings.quickActions.latestChat": "Dernier chat",

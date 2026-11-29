@@ -5,6 +5,7 @@ import { supportLog, supportLogValue } from "@/features/support/model/support-lo
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { useText } from "@/shared/lib/text";
+import { loadAssistAgentChoice, useAssistAgentChoice } from "./model/assist-agent-choice";
 import { loadQuickActionChoice, useQuickActionChoice } from "./model/quick-action-choice";
 import { currentRecentAgents, quickActionItems, type RecentAgent, withOpenedAgent } from "./model/quick-action-items";
 import { decodeRecentAgents, recentAgentsKey, useAssistAgent, useOpenedChat } from "./model/recent-agents";
@@ -72,10 +73,23 @@ export function QuickActionsSync({
     else void publishQuickActions(quickActionItems({ kinds, recents: current, servers, activeServerId, t }));
   }, [current, key, kinds, servers, activeServerId, t]);
 
+  const pinned = useAssistAgentChoice((state) => state.target);
+
+  useEffect(() => {
+    void loadAssistAgentChoice(apiUrl, userId);
+  }, [apiUrl, userId]);
+
   useEffect(() => {
     if (!current) return;
-    useAssistAgent.setState({ agent: current[0] ?? firstVisibleAgent(agents, activeServerId, hiddenIds) });
-  }, [current, agents, activeServerId, hiddenIds]);
+    const pinnedAgent = pinned
+      ? agents.find((agent) => agent.serverId === pinned.serverId && agent.id === pinned.agentId)
+      : undefined;
+    useAssistAgent.setState({
+      agent: pinnedAgent
+        ? { serverId: pinnedAgent.serverId, agentId: pinnedAgent.id, name: pinnedAgent.name }
+        : (current[0] ?? firstVisibleAgent(agents, activeServerId, hiddenIds)),
+    });
+  }, [current, pinned, agents, activeServerId, hiddenIds]);
 
   return null;
 }
