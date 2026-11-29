@@ -29,3 +29,20 @@ export function noteChatOpened(agentId: string): void {
 }
 
 export const useAssistAgent = create<{ agent: RecentAgent | null }>(() => ({ agent: null }));
+
+export function waitForAssistAgent(timeoutMs: number): Promise<RecentAgent | null> {
+  const known = useAssistAgent.getState().agent;
+  if (known) return Promise.resolve(known);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      resolve(null);
+    }, timeoutMs);
+    const unsubscribe = useAssistAgent.subscribe(({ agent }) => {
+      if (!agent) return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(agent);
+    });
+  });
+}

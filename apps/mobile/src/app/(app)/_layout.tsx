@@ -20,7 +20,7 @@ import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
 import { useNotificationTaps } from "@/features/push-notifications/use-notification-taps";
 import type { QuickActionTarget } from "@/features/quick-actions/model/quick-action-items";
-import { useAssistAgent } from "@/features/quick-actions/model/recent-agents";
+import { waitForAssistAgent } from "@/features/quick-actions/model/recent-agents";
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
 import { setQuickActionNavigator } from "@/features/quick-actions/quick-actions-native";
 import { screenOpenProbe } from "@/features/screen-metrics/screen-open-probe";
@@ -53,6 +53,7 @@ import { useText } from "@/shared/lib/text";
 
 const NOTIFICATION_CHANNEL_WAIT_MS = 8_000;
 const THREAD_LOOKUP_MS = 8_000;
+const ASSIST_AGENT_WAIT_MS = 8_000;
 
 const refocusNameField = isAndroid
   ? {
@@ -197,9 +198,10 @@ function AuthenticatedStack() {
         return;
       }
       if (target.type === "assist") {
-        const agent = useAssistAgent.getState().agent;
-        if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
-        openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
+        void waitForAssistAgent(ASSIST_AGENT_WAIT_MS).then((agent) => {
+          if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
+          openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
+        });
         return;
       }
       whenUnlocked(() => {

@@ -61,7 +61,6 @@ export function QuickActionsSync({
 
   useEffect(() => {
     if (!current) return;
-    useAssistAgent.setState({ agent: current[0] ?? null });
     const value = JSON.stringify(current);
     if (value !== saved.current) {
       saved.current = value;
@@ -73,6 +72,11 @@ export function QuickActionsSync({
     else void publishQuickActions(quickActionItems({ kinds, recents: current, servers, activeServerId, t }));
   }, [current, key, kinds, servers, activeServerId, t]);
 
+  useEffect(() => {
+    if (!current) return;
+    useAssistAgent.setState({ agent: current[0] ?? firstVisibleAgent(agents, activeServerId, hiddenIds) });
+  }, [current, agents, activeServerId, hiddenIds]);
+
   return null;
 }
 
@@ -82,4 +86,13 @@ function readRecentAgents(key: string): RecentAgent[] | null {
   } catch {
     return null;
   }
+}
+
+function firstVisibleAgent(
+  agents: readonly MobileAgent[],
+  activeServerId: string | null,
+  hiddenIds: (serverId: string) => readonly string[],
+): RecentAgent | null {
+  const agent = agents.find((item) => item.serverId === activeServerId && !hiddenIds(item.serverId).includes(item.id));
+  return agent ? { serverId: agent.serverId, agentId: agent.id, name: agent.name } : null;
 }
