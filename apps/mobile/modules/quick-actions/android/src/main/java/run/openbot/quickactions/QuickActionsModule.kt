@@ -7,6 +7,7 @@ import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
@@ -66,9 +67,14 @@ class QuickActionsModule : Module() {
       receive(intent)
     }
 
-    Function("setAssistWindow") { translucent: Boolean ->
+    AsyncFunction("setAssistWindow") { translucent: Boolean, promise: Promise ->
       assistWindow = translucent
-      setWindowTranslucent(translucent)
+      val activity = appContext.currentActivity
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || activity == null) {
+        promise.resolve(false)
+      } else {
+        activity.runOnUiThread { promise.resolve(activity.setTranslucent(translucent)) }
+      }
     }
 
     Function("leaveAssist") {

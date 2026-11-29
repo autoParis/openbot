@@ -5,12 +5,12 @@ import { BackHandler, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VoiceCallBar } from "@/features/chat/components/voice-call-bar";
 import { useText } from "@/shared/lib/text";
-import { finishAssistOverlay, openAssistInApp, useAssistOverlay } from "../model/assist-overlay";
+import { finishAssistOverlay, noteAssist, openAssistInApp, useAssistOverlay } from "../model/assist-overlay";
 
 const PANEL_HEIGHT = 64;
 const PANEL_MARGIN = 12;
 const START_TIMEOUT_MS = 15_000;
-const BACKDROP = "rgba(0, 0, 0, 0.28)";
+const BACKDROP = "rgba(0, 0, 0, 0.12)";
 
 export function AssistOverlay() {
   const { t } = useText();
@@ -27,14 +27,18 @@ export function AssistOverlay() {
       wasOpen.current = false;
       return;
     }
-    if (voiceOpen) wasOpen.current = true;
-    else if (wasOpen.current) finishAssistOverlay();
+    if (voiceOpen) {
+      if (!wasOpen.current) noteAssist("voice open");
+      wasOpen.current = true;
+    } else if (wasOpen.current) finishAssistOverlay();
   }, [active, voiceOpen]);
 
   useEffect(() => {
     if (!active) return;
     const timer = setTimeout(() => {
-      if (!useAssistOverlay.getState().entry?.voice.open) openAssistInApp();
+      if (useAssistOverlay.getState().entry?.voice.open) return;
+      noteAssist("voice did not open in time");
+      openAssistInApp();
     }, START_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [active]);
@@ -76,6 +80,9 @@ export function AssistOverlay() {
           borderRadius: PANEL_HEIGHT / 2,
           overflow: "hidden",
           backgroundColor: background,
+          borderWidth: StyleSheet.hairlineWidth * 2,
+          borderColor: foreground,
+          elevation: 8,
         }}
       >
         {entry ? (

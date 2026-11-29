@@ -5,7 +5,7 @@ import { type QuickActionItem, type QuickActionTarget, readQuickActionId } from 
 
 declare class QuickActionsModule extends NativeModule<{ onQuickAction: (event: { id: string }) => void }> {
   setItems(items: QuickActionItem[]): Promise<boolean>;
-  setAssistWindow?(translucent: boolean): void;
+  setAssistWindow?(translucent: boolean): Promise<boolean>;
   leaveAssist?(): void;
 }
 
@@ -43,8 +43,13 @@ export function resetQuickActions(): void {
   void publishQuickActions([]);
 }
 
-export function setAssistWindow(translucent: boolean): void {
-  native?.setAssistWindow?.(translucent);
+export async function setAssistWindow(translucent: boolean): Promise<boolean> {
+  try {
+    return (await native?.setAssistWindow?.(translucent)) ?? false;
+  } catch (error) {
+    supportLog.add("warn", "app", `Assistant window not changed: ${supportLogValue(error)}`);
+    return false;
+  }
 }
 
 export function leaveAssist(): void {

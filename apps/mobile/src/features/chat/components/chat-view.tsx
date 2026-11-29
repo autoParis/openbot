@@ -46,7 +46,12 @@ import {
   presentChatMessages,
 } from "@/features/chat/model/chat-messages";
 import { answerlessTurnSummaries, chatTurnSummaries, type TurnStepsSummary } from "@/features/chat/model/turn-thinking";
-import { openAssistInApp, showAssistVoice, useAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
+import {
+  noteAssist,
+  openAssistInApp,
+  showAssistVoice,
+  useAssistOverlay,
+} from "@/features/quick-actions/model/assist-overlay";
 import { useChatBackgroundColor } from "@/features/settings/model/chat-background";
 import { useChatRowShown, useThinkingDisplayPreference } from "@/features/settings/model/chat-details";
 import { liveVoiceWebRtc } from "@/features/voice/model/live-voice-webrtc";
@@ -771,6 +776,7 @@ export function ChatView({
   useEffect(() => {
     if (!isFocused || !voiceRequest || !composerVoice?.available) return;
     if (!takeComposerVoice({ kind: target.kind, serverId: target.serverId, id: target.id })) return;
+    if (assisting) noteAssist(`voice ${liveOpen ? "already open" : voiceReady ? "starting" : "not set up"}`);
     if (liveOpen) {
       if (assisting) setAssistChat(true);
       return;
