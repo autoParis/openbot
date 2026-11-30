@@ -177,6 +177,8 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
 
 /** The see-through window over the current app. It runs the app in assist mode (`OpenBotAssist`). */
 class AssistActivity : ReactActivity() {
+  private var ownerSession: WeakReference<AssistSession>? = null
+
   override fun getMainComponentName(): String = ASSIST_COMPONENT
 
   override fun createReactActivityDelegate(): ReactActivityDelegate =
@@ -185,12 +187,22 @@ class AssistActivity : ReactActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     AssistBridge.watchActivities(application)
     AssistBridge.panel = WeakReference(this)
+    ownerSession = AssistBridge.session
     super.onCreate(null)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations && !isFinishing) {
+      AssistBridge.note("panel left, closing")
+      finish()
+    }
   }
 
   override fun onDestroy() {
     if (AssistBridge.panel?.get() === this) AssistBridge.panel = null
-    AssistBridge.session?.get()?.finish()
+    val owner = ownerSession?.get()
+    if (owner != null && owner === AssistBridge.session?.get()) owner.finish()
     super.onDestroy()
   }
 }
