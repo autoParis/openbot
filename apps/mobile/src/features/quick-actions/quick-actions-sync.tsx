@@ -6,6 +6,7 @@ import type { MobileAgent, MobileServer } from "@/features/workspace/model/works
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { useText } from "@/shared/lib/text";
 import { loadAssistAgentChoice, useAssistAgentChoice } from "./model/assist-agent-choice";
+import { flushAssistNotes } from "./model/assist-overlay";
 import { loadQuickActionChoice, useQuickActionChoice } from "./model/quick-action-choice";
 import { currentRecentAgents, quickActionItems, type RecentAgent, withOpenedAgent } from "./model/quick-action-items";
 import { decodeRecentAgents, recentAgentsKey, useAssistAgent, useOpenedChat } from "./model/recent-agents";
@@ -74,6 +75,10 @@ export function QuickActionsSync({
   }, [current, key, kinds, servers, activeServerId, t]);
 
   const pinned = useAssistAgentChoice((state) => state.target);
+
+  useEffect(() => {
+    flushAssistNotes();
+  }, []);
 
   useEffect(() => {
     void loadAssistAgentChoice(apiUrl, userId);

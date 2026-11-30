@@ -6,6 +6,7 @@ import { type QuickActionItem, type QuickActionTarget, readQuickActionId } from 
 declare class QuickActionsModule extends NativeModule<{ onQuickAction: (event: { id: string }) => void }> {
   setItems(items: QuickActionItem[]): Promise<boolean>;
   closeAssist?(): void;
+  takeAssistNotes?(): string;
   openAppFromAssist?(shortcutId: string | null): void;
 }
 
@@ -53,4 +54,12 @@ export function openAppFromAssist(shortcutId: string | null): void {
 
 export function receiveAssistLaunch(): void {
   opener.receive({ type: "assist" });
+}
+
+export function takeAssistNotes(): string {
+  try {
+    return native?.takeAssistNotes?.() ?? "";
+  } catch {
+    return "";
+  }
 }

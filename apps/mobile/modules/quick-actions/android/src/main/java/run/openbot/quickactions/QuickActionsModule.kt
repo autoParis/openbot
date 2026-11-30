@@ -66,6 +66,12 @@ class QuickActionsModule : Module() {
       receive(intent)
     }
 
+    Function("takeAssistNotes") {
+      val context = appContext.reactContext?.applicationContext ?: return@Function ""
+      (context as? android.app.Application)?.let { AssistBridge.watchActivities(it) }
+      AssistBridge.takeNotes(context)
+    }
+
     Function("closeAssist") {
       runOnMain { AssistBridge.closePanel() }
     }

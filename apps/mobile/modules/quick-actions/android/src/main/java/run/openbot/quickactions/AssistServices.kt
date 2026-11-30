@@ -18,6 +18,7 @@ class AssistInteractionService : VoiceInteractionService() {
 class AssistSessionService : VoiceInteractionSessionService() {
   override fun onNewSession(args: Bundle?): VoiceInteractionSession {
     AssistBridge.watchActivities(application)
+    AssistBridge.note("new session")
     return AssistSession(this)
   }
 }
