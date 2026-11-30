@@ -188,6 +188,7 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
 /** The see-through window over the current app. It runs the app in assist mode (`OpenBotAssist`). */
 class AssistActivity : ReactActivity() {
   private var ownerSession: WeakReference<AssistSession>? = null
+  private var loaded = false
 
   override fun getMainComponentName(): String = ASSIST_COMPONENT
 
@@ -195,11 +196,10 @@ class AssistActivity : ReactActivity() {
     object : DefaultReactActivityDelegate(this, ASSIST_COMPONENT) {
       override fun loadApp(appKey: String?) {
         val panel = this@AssistActivity
-        AssistBridge.closeOthers(panel) {
-          if (panel.isFinishing || panel.isDestroyed) return@closeOthers
-          AssistBridge.note("panel loading")
-          super.loadApp(appKey)
-        }
+        AssistBridge.note("panel loading")
+        super.loadApp(appKey)
+        loaded = true
+        AssistBridge.closeOthers(panel) { AssistBridge.note("other windows closed") }
       }
     }
 
@@ -212,7 +212,7 @@ class AssistActivity : ReactActivity() {
 
   override fun onStop() {
     super.onStop()
-    if (!isChangingConfigurations && !isFinishing) {
+    if (loaded && !isChangingConfigurations && !isFinishing) {
       AssistBridge.note("panel left, closing")
       finish()
     }
