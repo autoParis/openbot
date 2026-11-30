@@ -27,7 +27,7 @@ private const val NOTES_MAX_BYTES = 32_000L
  */
 object AssistBridge {
   private var watching = false
-  private var activity: WeakReference<Activity>? = null
+  private val live = mutableListOf<WeakReference<Activity>>()
   private var afterClose: (() -> Unit)? = null
   @Volatile var session: WeakReference<AssistSession>? = null
   @Volatile var panel: WeakReference<AssistActivity>? = null
@@ -71,16 +71,17 @@ object AssistBridge {
     application.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
       override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         note("activity created: ${activity.javaClass.simpleName}")
-        this@AssistBridge.activity = WeakReference(activity)
+        noteActivity(activity)
       }
 
       override fun onActivityDestroyed(activity: Activity) {
         note("activity destroyed: ${activity.javaClass.simpleName}, finishing ${activity.isFinishing}")
-        if (this@AssistBridge.activity?.get() !== activity) return
-        this@AssistBridge.activity = null
-        afterClose?.let {
-          afterClose = null
-          it()
+        live.removeAll { it.get() == null || it.get() === activity }
+        if (others(null).isEmpty()) {
+          afterClose?.let {
+            afterClose = null
+            it()
+          }
         }
       }
 
@@ -93,12 +94,23 @@ object AssistBridge {
   }
 
   fun noteActivity(activity: Activity) {
-    this.activity = WeakReference(activity)
+    live.removeAll { it.get() == null }
+    if (live.none { it.get() === activity }) live.add(WeakReference(activity))
   }
 
-  fun closeOpenActivity(then: () -> Unit) {
-    val current = activity?.get()
-    if (current == null || current.isDestroyed || current.isFinishing) {
+  private var keeping: Activity? = null
+
+  private fun others(keep: Activity?): List<Activity> {
+    val kept = keep ?: keeping
+    return live.mapNotNull { it.get() }.filter { it !== kept && !it.isDestroyed }
+  }
+
+  fun closeOpenActivity(then: () -> Unit) = closeOthers(null, then)
+
+  fun closeOthers(keep: Activity?, then: () -> Unit) {
+    keeping = keep
+    val open = others(keep)
+    if (open.isEmpty()) {
       then()
       return
     }
@@ -109,9 +121,9 @@ object AssistBridge {
         then()
       }
     }
-    note("closing ${current.javaClass.simpleName} first")
+    note("closing ${open.joinToString { it.javaClass.simpleName }} first")
     afterClose = once
-    current.finish()
+    open.forEach { if (!it.isFinishing) it.finish() }
     Handler(Looper.getMainLooper()).postDelayed({
       if (!done) note("close timed out")
       afterClose = null
@@ -150,16 +162,14 @@ class AssistSession(context: Context) : VoiceInteractionSession(context) {
     super.onShow(args, showFlags)
     AssistBridge.note("session shown, flags $showFlags")
     AssistBridge.session = WeakReference(this)
-    AssistBridge.closeOpenActivity {
-      try {
-        startAssistantActivity(Intent(context, AssistActivity::class.java))
-        AssistBridge.note("panel started")
-        hide()
-      } catch (error: Exception) {
-        AssistBridge.note("panel failed: $error")
-        AssistBridge.openApp(context, null)
-        finish()
-      }
+    try {
+      startAssistantActivity(Intent(context, AssistActivity::class.java))
+      AssistBridge.note("panel started")
+      hide()
+    } catch (error: Exception) {
+      AssistBridge.note("panel failed: $error")
+      AssistBridge.openApp(context, null)
+      finish()
     }
   }
 
@@ -182,7 +192,16 @@ class AssistActivity : ReactActivity() {
   override fun getMainComponentName(): String = ASSIST_COMPONENT
 
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-    DefaultReactActivityDelegate(this, ASSIST_COMPONENT)
+    object : DefaultReactActivityDelegate(this, ASSIST_COMPONENT) {
+      override fun loadApp(appKey: String?) {
+        val panel = this@AssistActivity
+        AssistBridge.closeOthers(panel) {
+          if (panel.isFinishing || panel.isDestroyed) return@closeOthers
+          AssistBridge.note("panel loading")
+          super.loadApp(appKey)
+        }
+      }
+    }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     AssistBridge.watchActivities(application)
