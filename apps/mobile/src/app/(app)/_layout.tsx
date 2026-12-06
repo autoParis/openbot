@@ -55,6 +55,29 @@ import { useText } from "@/shared/lib/text";
 const NOTIFICATION_CHANNEL_WAIT_MS = 8_000;
 const THREAD_LOOKUP_MS = 8_000;
 const ASSIST_AGENT_WAIT_MS = 8_000;
+const ROUTER_WAIT_MS = 5_000;
+const ROUTER_RETRY_MS = 50;
+
+function routerReady(): boolean {
+  try {
+    router.canGoBack();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function whenRouterReady(run: () => void, onTimeout: () => void, waited = 0): void {
+  if (routerReady()) {
+    run();
+    return;
+  }
+  if (waited >= ROUTER_WAIT_MS) {
+    onTimeout();
+    return;
+  }
+  setTimeout(() => whenRouterReady(run, onTimeout, waited + ROUTER_RETRY_MS), ROUTER_RETRY_MS);
+}
 
 const refocusNameField = isAndroid
   ? {
@@ -189,7 +212,16 @@ function AuthenticatedStack() {
     [closeDrawer, showsAgent],
   );
   const openFromOutside = useCallback(
-    (agentId: string | null, serverId: string | null = null) => whenUnlocked(() => showChat(agentId, serverId)),
+    (agentId: string | null, serverId: string | null = null) =>
+      whenUnlocked(() =>
+        whenRouterReady(
+          () => showChat(agentId, serverId),
+          () => {
+            noteAssist("app screens not ready");
+            openAssistInApp();
+          },
+        ),
+      ),
     [showChat],
   );
   const openQuickAction = useCallback(
@@ -199,13 +231,18 @@ function AuthenticatedStack() {
         return;
       }
       if (target.type === "assist") {
-        void waitForAssistAgent(ASSIST_AGENT_WAIT_MS).then((agent) => {
-          noteAssist(agent ? `agent ${agent.name}` : "no agent");
-          noteAssistAgent(agent?.agentId ?? null);
-          if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
-          else openAssistInApp();
-          openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
-        });
+        void waitForAssistAgent(ASSIST_AGENT_WAIT_MS)
+          .then((agent) => {
+            noteAssist(agent ? `agent ${agent.name}` : "no agent");
+            noteAssistAgent(agent?.agentId ?? null);
+            if (agent) requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
+            else openAssistInApp();
+            openFromOutside(agent?.agentId ?? null, agent?.serverId ?? null);
+          })
+          .catch((error: unknown) => {
+            noteAssist(`could not open the chat: ${String(error)}`);
+            openAssistInApp();
+          });
         return;
       }
       whenUnlocked(() => {
