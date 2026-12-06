@@ -787,7 +787,6 @@ export function ChatView({
     }
     if (!voiceReady) {
       openAssistInApp();
-      composerVoice.start();
       return;
     }
     setAssistChat(true);

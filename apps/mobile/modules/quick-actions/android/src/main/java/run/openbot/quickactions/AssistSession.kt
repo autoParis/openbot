@@ -210,6 +210,15 @@ class AssistActivity : ReactActivity() {
     super.onCreate(null)
   }
 
+  override fun onNewIntent(intent: Intent) {
+    AssistBridge.note("panel asked again")
+    AssistBridge.panel = WeakReference(this)
+    ownerSession = AssistBridge.session
+    intent.action = Intent.ACTION_ASSIST
+    setIntent(intent)
+    super.onNewIntent(intent)
+  }
+
   override fun onStop() {
     super.onStop()
     if (loaded && !isChangingConfigurations && !isFinishing) {
