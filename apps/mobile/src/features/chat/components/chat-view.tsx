@@ -68,6 +68,7 @@ import type { MobileAgent } from "@/features/workspace/context/mobile-workspace-
 import {
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
+  useWorkspaceSelectorScope,
 } from "@/features/workspace/context/mobile-workspace-context";
 import type { MobileAgentActivity } from "@/features/workspace/model/agent-activity";
 import type { PendingApproval } from "@/features/workspace/model/pending-approvals";
@@ -809,18 +810,21 @@ export function ChatView({
   const voiceAvatarSeed = voiceAgent?.avatarSeed;
   const voiceAvatarHue = voiceAgent?.avatarHue;
   const voiceAvatarColor = voiceAgent?.avatarColor;
+  const workspaceScope = useWorkspaceSelectorScope();
   const voiceAvatar = useMemo(
     () =>
-      voiceAgentId !== undefined && voiceAvatarSeed !== undefined ? (
-        <VoiceAgentAvatar
-          agentId={voiceAgentId}
-          serverId={target.serverId}
-          seed={voiceAvatarSeed}
-          hue={voiceAvatarHue ?? null}
-          color={voiceAvatarColor ?? null}
-        />
-      ) : undefined,
-    [voiceAgentId, target.serverId, voiceAvatarSeed, voiceAvatarHue, voiceAvatarColor],
+      voiceAgentId !== undefined && voiceAvatarSeed !== undefined
+        ? workspaceScope(
+            <VoiceAgentAvatar
+              agentId={voiceAgentId}
+              serverId={target.serverId}
+              seed={voiceAvatarSeed}
+              hue={voiceAvatarHue ?? null}
+              color={voiceAvatarColor ?? null}
+            />,
+          )
+        : undefined,
+    [workspaceScope, voiceAgentId, target.serverId, voiceAvatarSeed, voiceAvatarHue, voiceAvatarColor],
   );
   const voiceOpen = live.open;
   const dictating = dictation.active;

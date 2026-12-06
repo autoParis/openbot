@@ -1,6 +1,8 @@
 import {
   createContext,
   type PropsWithChildren,
+  type ReactNode,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -69,6 +71,16 @@ function useWorkspaceValueStore(): WorkspaceValueStore {
   const store = useContext(MobileWorkspaceStoreContext);
   if (!store) throw new Error("The workspace selector must be used within MobileWorkspaceProvider.");
   return store;
+}
+
+export function useWorkspaceSelectorScope(): (node: ReactNode) => ReactNode {
+  const store = useWorkspaceValueStore();
+  return useCallback(
+    (node: ReactNode) => (
+      <MobileWorkspaceStoreContext.Provider value={store}>{node}</MobileWorkspaceStoreContext.Provider>
+    ),
+    [store],
+  );
 }
 
 export function useMobileWorkspaceSelector<T>(

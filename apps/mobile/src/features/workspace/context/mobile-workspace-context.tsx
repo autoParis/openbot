@@ -362,6 +362,7 @@ export {
   useMobileWorkspaceActions,
   useMobileWorkspaceReader,
   useMobileWorkspaceSelector,
+  useWorkspaceSelectorScope,
 } from "@/features/workspace/context/workspace-store";
 export type {
   MobileAgent,
