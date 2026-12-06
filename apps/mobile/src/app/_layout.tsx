@@ -26,7 +26,7 @@ import { loadOnboardingProgress } from "@/features/onboarding/model/onboarding-p
 import { resetNotificationAvatars } from "@/features/push-notifications/notification-avatars";
 import { installNotificationHandler } from "@/features/push-notifications/use-notification-taps";
 import { AssistOverlay } from "@/features/quick-actions/components/assist-overlay";
-import { useAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
+import { openAssistInApp, useAssistOverlay } from "@/features/quick-actions/model/assist-overlay";
 import { installQuickActions, resetQuickActions } from "@/features/quick-actions/quick-actions-native";
 import { ThemeSweep } from "@/features/settings/components/theme-sweep";
 import { loadAppLanguage } from "@/features/settings/model/app-language";
@@ -139,6 +139,7 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loading || session) return;
+    openAssistInApp();
     resetQuickActions();
     resetShareExtension();
     resetShortcutDirectory();
