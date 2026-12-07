@@ -7,6 +7,14 @@
     <item name="android:backgroundDimEnabled">false</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
-    <item name="android:windowAnimationStyle">@android:style/Animation.Translucent</item>
+    <item name="android:windowAnimationStyle">@style/OpenBotAssistAnimation</item>
+  </style>
+  <style name="OpenBotAssistAnimation">
+    <item name="android:activityOpenEnterAnimation">@anim/openbot_assist_in</item>
+    <item name="android:activityOpenExitAnimation">@anim/openbot_assist_none</item>
+    <item name="android:activityCloseEnterAnimation">@anim/openbot_assist_none</item>
+    <item name="android:activityCloseExitAnimation">@anim/openbot_assist_out</item>
+    <item name="android:windowEnterAnimation">@anim/openbot_assist_in</item>
+    <item name="android:windowExitAnimation">@anim/openbot_assist_out</item>
   </style>
 </resources>

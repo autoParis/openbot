@@ -574,6 +574,7 @@ export const messages = {
   "mobile.settings.agents.processes.stopLabel": "Arrêter le processus {pid}",
   "mobile.settings.quickActions.title": "Menu de l’icône",
   "mobile.settings.assistAgent.title": "Bouton assistant",
+  "mobile.settings.assistAgent.starting": "Préparation…",
   "mobile.settings.assistAgent.openApp": "Ouvrir dans OpenBot",
   "mobile.settings.assistAgent.footer":
     "Maintenez le bouton d’alimentation pour parler à cet agent. Choisissez d’abord OpenBot comme assistant numérique par défaut dans les réglages Android.",

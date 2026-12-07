@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -204,6 +205,10 @@ class AssistActivity : ReactActivity() {
     }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, R.anim.openbot_assist_in, R.anim.openbot_assist_none)
+      overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.openbot_assist_none, R.anim.openbot_assist_out)
+    }
     AssistBridge.watchActivities(application)
     AssistBridge.panel = WeakReference(this)
     ownerSession = AssistBridge.session
@@ -217,6 +222,14 @@ class AssistActivity : ReactActivity() {
     intent.action = Intent.ACTION_ASSIST
     setIntent(intent)
     super.onNewIntent(intent)
+  }
+
+  override fun finish() {
+    super.finish()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+      @Suppress("DEPRECATION")
+      overridePendingTransition(R.anim.openbot_assist_none, R.anim.openbot_assist_out)
+    }
   }
 
   override fun onStop() {

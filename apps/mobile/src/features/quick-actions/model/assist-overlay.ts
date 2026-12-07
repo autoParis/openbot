@@ -13,8 +13,14 @@ export interface AssistVoice {
   accent: ReturnType<typeof voiceAccent>;
 }
 
-export const useAssistOverlay = create<{ active: boolean; entry: AssistVoice | null; agentId: string | null }>(() => ({
+export const useAssistOverlay = create<{
+  active: boolean;
+  closing: boolean;
+  entry: AssistVoice | null;
+  agentId: string | null;
+}>(() => ({
   active: false,
+  closing: false,
   entry: null,
   agentId: null,
 }));
@@ -33,14 +39,14 @@ export function flushAssistNotes(): void {
 export function startAssistSurface(): void {
   flushAssistNotes();
   noteAssist("panel started");
-  useAssistOverlay.setState({ active: true, entry: null, agentId: null });
+  useAssistOverlay.setState({ active: true, closing: false, entry: null, agentId: null });
   receiveAssistLaunch();
 }
 
 export function endAssistSurface(): void {
   noteAssist("panel closed");
   useComposerRequest.setState({ voice: null });
-  useAssistOverlay.setState({ active: false, entry: null, agentId: null });
+  useAssistOverlay.setState({ active: false, closing: false, entry: null, agentId: null });
 }
 
 export function noteAssistAgent(agentId: string | null): void {
@@ -48,20 +54,23 @@ export function noteAssistAgent(agentId: string | null): void {
 }
 
 export function showAssistVoice(entry: AssistVoice): void {
-  if (!useAssistOverlay.getState().active) return;
+  const { active, closing } = useAssistOverlay.getState();
+  if (!active || closing) return;
   if (!useAssistOverlay.getState().entry) noteAssist(`voice panel shown (${entry.voice.bar.title})`);
   useAssistOverlay.setState({ entry });
 }
 
 export function finishAssistOverlay(): void {
-  if (!useAssistOverlay.getState().active) return;
+  const { active, closing } = useAssistOverlay.getState();
+  if (!active || closing) return;
   noteAssist("finished");
-  useAssistOverlay.setState({ active: false, entry: null });
+  useAssistOverlay.setState({ closing: true });
   closeAssist();
 }
 
 export function openAssistInApp(): void {
-  if (!useAssistOverlay.getState().active) return;
+  const { active, closing } = useAssistOverlay.getState();
+  if (!active || closing) return;
   noteAssist("opened in the app");
   useAssistOverlay.setState({ active: false, entry: null });
   openAppFromAssist(null);
