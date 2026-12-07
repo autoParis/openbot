@@ -1,7 +1,7 @@
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import X from "lucide-react-native/icons/x";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,15 +21,16 @@ const PANEL_HEIGHT = 64;
 const PANEL_MARGIN = 12;
 const START_TIMEOUT_MS = 15_000;
 const BACKDROP = "rgba(0, 0, 0, 0.4)";
-const MAIN_AVATAR = 112;
-const RING = 132;
-const SIDE_AVATAR = 56;
+const MAIN_AVATAR = 150;
+const RING = 164;
+const SIDE_AVATAR = 72;
 const DOT = 6;
 const PULSE_MS = 700;
 const SWIPE_DISTANCE = 40;
 const SWIPE_START = 12;
 const CAROUSEL_GAP = 24;
 const ON_DIM = "#ffffff";
+const SHADOW = "rgba(0, 0, 0, 0.8)";
 
 function AssistWaiting({ foreground, onClose }: { foreground: string; onClose: () => void }) {
   const { t } = useText();
@@ -104,7 +105,13 @@ export function AssistOverlay() {
   const switches = useAssistOverlay((state) => state.switches);
   const entry = useAssistOverlay((state) => state.entry);
   const agentId = useAssistOverlay((state) => state.agentId);
-  const choices = useAssistAgent((state) => state.choices);
+  const liveChoices = useAssistAgent((state) => state.choices);
+  const [pressChoices, setPressChoices] = useState<AssistChoice[] | null>(null);
+  useEffect(() => {
+    if (!active) setPressChoices(null);
+    else if (liveChoices.length > 0) setPressChoices((frozen) => frozen ?? liveChoices);
+  }, [active, liveChoices]);
+  const choices = pressChoices ?? liveChoices;
   const voiceOpen = entry?.voice.open ?? false;
   const wasOpen = useRef(false);
 
@@ -247,7 +254,10 @@ export function AssistOverlay() {
                   />
                 ))}
               </View>
-              <Typography.Paragraph type="body-xs" style={{ color: ON_DIM, opacity: 0.8 }}>
+              <Typography.Paragraph
+                type="body-xs"
+                style={{ color: ON_DIM, textShadowColor: SHADOW, textShadowRadius: 6 }}
+              >
                 {t("mobile.settings.assistAgent.swipeHint")}
               </Typography.Paragraph>
             </View>

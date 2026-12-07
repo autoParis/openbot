@@ -3,6 +3,7 @@ import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import type { ReactNode } from "react";
 import { create } from "zustand";
 import { accountScope } from "@/shared/lib/account-scope";
+import { useAssistOverlay } from "./assist-overlay";
 import type { RecentAgent } from "./quick-action-items";
 
 export function recentAgentsKey(apiUrl: string, userId: string): string {
@@ -27,6 +28,7 @@ export function decodeRecentAgents(stored: string | null): RecentAgent[] {
 export const useOpenedChat = create<{ agentId: string | null }>(() => ({ agentId: null }));
 
 export function noteChatOpened(agentId: string): void {
+  if (useAssistOverlay.getState().active) return;
   useOpenedChat.setState({ agentId });
 }
 
