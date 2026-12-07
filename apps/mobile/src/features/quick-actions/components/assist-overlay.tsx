@@ -1,12 +1,8 @@
 import { Typography } from "heroui-native";
-import { useThemeColor } from "heroui-native/hooks";
-import X from "lucide-react-native/icons/x";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BackHandler, PanResponder, Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
-import { VoiceCallBar } from "@/features/chat/components/voice-call-bar";
 import { useText } from "@/shared/lib/text";
 import {
   finishAssistOverlay,
@@ -16,49 +12,26 @@ import {
   useAssistOverlay,
 } from "../model/assist-overlay";
 import { type AssistChoice, useAssistAgent } from "../model/recent-agents";
+import {
+  AssistIsland,
+  AssistIslandWaiting,
+  ISLAND_HEIGHT,
+  ISLAND_LINE_GAP,
+  ISLAND_LINE_HEIGHT,
+  IslandLine,
+} from "./assist-island";
 
-const PANEL_HEIGHT = 64;
-const PANEL_MARGIN = 12;
+const ISLAND_MARGIN = 28;
 const START_TIMEOUT_MS = 15_000;
 const BACKDROP = "rgba(0, 0, 0, 0.4)";
 const MAIN_AVATAR = 150;
-const RING = 164;
 const SIDE_AVATAR = 72;
 const DOT = 6;
-const PULSE_MS = 700;
 const SWIPE_DISTANCE = 40;
 const SWIPE_START = 12;
 const CAROUSEL_GAP = 24;
 const ON_DIM = "#ffffff";
 const SHADOW = "rgba(0, 0, 0, 0.8)";
-
-function AssistWaiting({ foreground, onClose }: { foreground: string; onClose: () => void }) {
-  const { t } = useText();
-  const pulse = useSharedValue(0.35);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1, { duration: PULSE_MS }), -1, true));
-  }, [pulse]);
-  const dotStyle = useAnimatedStyle(() => ({ opacity: pulse.get() }));
-  return (
-    <View
-      style={[StyleSheet.absoluteFill, { flexDirection: "row", alignItems: "center", paddingHorizontal: 20, gap: 10 }]}
-    >
-      <Animated.View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: foreground }, dotStyle]} />
-      <Typography.Paragraph numberOfLines={1} type="body-sm" style={{ flex: 1, color: foreground, opacity: 0.8 }}>
-        {t("mobile.settings.assistAgent.starting")}
-      </Typography.Paragraph>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("mobile.chat.liveVoice.end")}
-        onPress={onClose}
-        hitSlop={8}
-        style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}
-      >
-        <X color={foreground} size={19} strokeWidth={2} />
-      </Pressable>
-    </View>
-  );
-}
 
 function ChoiceAvatar({ choice, size }: { choice: AssistChoice; size: number }) {
   const scope = useAssistAgent((state) => state.scope);
@@ -98,8 +71,6 @@ function withoutName(title: string, name: string): string {
 export function AssistOverlay() {
   const { t } = useText();
   const insets = useSafeAreaInsets();
-  const background = String(useThemeColor("background"));
-  const foreground = String(useThemeColor("foreground"));
   const active = useAssistOverlay((state) => state.active);
   const closing = useAssistOverlay((state) => state.closing);
   const switches = useAssistOverlay((state) => state.switches);
@@ -182,6 +153,7 @@ export function AssistOverlay() {
   if (!active) return null;
   const talkTo = (choice: AssistChoice | undefined) =>
     choice ? t("mobile.settings.assistAgent.talkTo", { name: choice.name }) : "";
+  const islandBottom = insets.bottom + ISLAND_MARGIN;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={closing ? "none" : "auto"}>
       <Pressable
@@ -197,103 +169,75 @@ export function AssistOverlay() {
             position: "absolute",
             left: 0,
             right: 0,
-            bottom: insets.bottom + PANEL_MARGIN + PANEL_HEIGHT + CAROUSEL_GAP,
+            bottom: islandBottom + ISLAND_HEIGHT + ISLAND_LINE_GAP + ISLAND_LINE_HEIGHT + CAROUSEL_GAP,
             alignItems: "center",
             gap: 12,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
             <SideAgent choice={previous} label={talkTo(previous)} />
-            <View
-              accessible
-              accessibilityLabel={current.name}
-              style={{
-                width: RING,
-                height: RING,
-                borderRadius: RING / 2,
-                borderWidth: 3,
-                borderColor: entry?.accent.fill ?? foreground,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
+            <View accessible accessibilityLabel={current.name}>
               <ChoiceAvatar choice={current} size={MAIN_AVATAR} />
             </View>
             <SideAgent choice={next} label={talkTo(next)} />
           </View>
-          <View
-            style={{
-              backgroundColor: background,
-              borderRadius: 16,
-              paddingHorizontal: 16,
-              paddingVertical: 6,
-              maxWidth: 260,
-            }}
+          <Typography.Paragraph
+            numberOfLines={1}
+            type="body"
+            style={{ color: ON_DIM, fontWeight: "600", maxWidth: 260, textShadowColor: SHADOW, textShadowRadius: 6 }}
           >
-            <Typography.Paragraph numberOfLines={1} type="body" style={{ color: foreground, fontWeight: "600" }}>
-              {current.name}
-            </Typography.Paragraph>
-          </View>
+            {current.name}
+          </Typography.Paragraph>
           {choices.length > 1 ? (
             <View
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
-              style={{ gap: 8, alignItems: "center" }}
+              style={{ flexDirection: "row", gap: 6 }}
             >
-              <View style={{ flexDirection: "row", gap: 6 }}>
-                {choices.map((choice, position) => (
-                  <View
-                    key={`${choice.serverId}/${choice.agentId}`}
-                    style={{
-                      width: DOT,
-                      height: DOT,
-                      borderRadius: DOT / 2,
-                      backgroundColor: ON_DIM,
-                      opacity: position === index ? 1 : 0.4,
-                    }}
-                  />
-                ))}
-              </View>
-              <Typography.Paragraph
-                type="body-xs"
-                style={{ color: ON_DIM, textShadowColor: SHADOW, textShadowRadius: 6 }}
-              >
-                {t("mobile.settings.assistAgent.swipeHint")}
-              </Typography.Paragraph>
+              {choices.map((choice, position) => (
+                <View
+                  key={`${choice.serverId}/${choice.agentId}`}
+                  style={{
+                    width: DOT,
+                    height: DOT,
+                    borderRadius: DOT / 2,
+                    backgroundColor: ON_DIM,
+                    opacity: position === index ? 1 : 0.4,
+                  }}
+                />
+              ))}
             </View>
           ) : null}
         </View>
       ) : null}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t("mobile.settings.assistAgent.openApp")}
-        onLongPress={openAssistInApp}
+      <View
         style={{
           position: "absolute",
-          left: insets.left + PANEL_MARGIN,
-          right: insets.right + PANEL_MARGIN,
-          bottom: insets.bottom + PANEL_MARGIN,
-          height: PANEL_HEIGHT,
-          borderRadius: PANEL_HEIGHT / 2,
-          overflow: "hidden",
-          backgroundColor: background,
-          borderWidth: StyleSheet.hairlineWidth * 2,
-          borderColor: foreground,
-          elevation: 8,
+          left: insets.left + 16,
+          right: insets.right + 16,
+          bottom: islandBottom,
+          alignItems: "center",
+          gap: ISLAND_LINE_GAP,
         }}
       >
         {entry ? (
-          <VoiceCallBar
+          <AssistIsland
+            key={entry.agentId}
+            label={t("mobile.settings.assistAgent.openApp")}
             voice={entry.voice}
-            bar={{ ...entry.voice.bar, title: withoutName(entry.voice.bar.title, current?.name ?? "") }}
-            avatar={current ? undefined : entry.avatar}
+            status={withoutName(entry.voice.bar.title, current?.name ?? "")}
             palette={entry.palette}
-            accent={entry.accent}
+            onLongPress={openAssistInApp}
           />
         ) : (
-          <AssistWaiting foreground={foreground} onClose={close} />
+          <AssistIslandWaiting
+            label={t("mobile.settings.assistAgent.openApp")}
+            onClose={close}
+            onLongPress={openAssistInApp}
+          />
         )}
-      </Pressable>
+        <IslandLine palette={entry?.palette ?? null} />
+      </View>
     </View>
   );
 }

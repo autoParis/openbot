@@ -574,7 +574,6 @@ export const messages = {
   "mobile.settings.agents.processes.stopLabel": "Arrêter le processus {pid}",
   "mobile.settings.quickActions.title": "Menu de l’icône",
   "mobile.settings.assistAgent.title": "Bouton assistant",
-  "mobile.settings.assistAgent.swipeHint": "Balayez pour parler à quelqu’un d’autre",
   "mobile.settings.assistAgent.talkTo": "Parler à {name}",
   "mobile.settings.assistAgent.starting": "Préparation…",
   "mobile.settings.assistAgent.openApp": "Ouvrir dans OpenBot",

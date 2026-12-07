@@ -10,3 +10,5 @@
 - Android: the assistant shows your agent large over the dimmed screen. Swipe or tap the agents at
   the side to talk to a recent agent for this time only. The next press starts with your default
   agent again.
+- Android: the assistant bar is a small black pill. It shows the agent's colour, moves with your
+  voice and shows how long you talk. The ring around the agent and the swipe hint are removed.

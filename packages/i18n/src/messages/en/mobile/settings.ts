@@ -640,7 +640,6 @@ export const messages = defineMessages("mobile.settings", {
   "mobile.settings.assistAgent.title": "Assistant button",
   "mobile.settings.assistAgent.footer":
     "Hold the power button to talk to this agent. Set OpenBot as the default digital assistant in Android settings first.",
-  "mobile.settings.assistAgent.swipeHint": "Swipe to talk to someone else",
   "mobile.settings.assistAgent.talkTo": "Talk to {name}",
   "mobile.settings.assistAgent.starting": "Getting ready…",
   "mobile.settings.assistAgent.openApp": "Open in OpenBot",
