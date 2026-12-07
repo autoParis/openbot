@@ -14,3 +14,9 @@
   voice and shows how long you talk. The ring around the agent and the swipe hint are removed.
 - Android: the agents in the assistant follow your finger when you swipe and move smoothly into
   place. The assistant bar is wider and changes smoothly when you change the agent.
+- Android: the line under the assistant bar becomes brighter and wider when you speak.
+
+### Fixed
+
+- Android: the assistant uses GPT live voice when you turn it on. Before, it used the phone voice
+  when the app was not connected yet. The assistant now waits for the connection before it listens.

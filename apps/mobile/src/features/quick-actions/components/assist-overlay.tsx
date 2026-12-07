@@ -141,7 +141,7 @@ export function AssistOverlay() {
             )}
           </IslandFrame>
         </View>
-        <IslandLine palette={entry?.palette ?? null} />
+        <IslandLine palette={entry?.palette ?? null} level={entry?.voice.level ?? null} />
       </View>
     </View>
   );

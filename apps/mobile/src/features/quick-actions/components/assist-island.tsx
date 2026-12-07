@@ -35,7 +35,9 @@ const BUTTON = 40;
 const GLOW_RADIUS = 110;
 const GLOW_ALPHA = 0.34;
 const LINE_WIDTH = 120;
-const LINE_ALPHA = 0.7;
+const LINE_IDLE_ALPHA = 0.3;
+const LINE_IDLE_SCALE = 0.7;
+const LINE_MAX_SCALE = 1.5;
 const NEUTRAL: readonly [number, number, number] = [1, 1, 1];
 const BARS = [
   { id: "b1", weight: 0.35 },
@@ -178,18 +180,27 @@ function Glow({
   );
 }
 
-export function IslandLine({ palette }: { palette: VoicePalette | null }) {
+export function IslandLine({ palette, level }: { palette: VoicePalette | null; level: SharedValue<number> | null }) {
   const color = palette?.[1] ?? NEUTRAL;
+  const lineStyle = useAnimatedStyle(() => {
+    const amount = Math.min(1, Math.max(0, level?.get() ?? 0));
+    return {
+      opacity: LINE_IDLE_ALPHA + (1 - LINE_IDLE_ALPHA) * amount,
+      transform: [{ scaleX: LINE_IDLE_SCALE + (LINE_MAX_SCALE - LINE_IDLE_SCALE) * amount }],
+    };
+  });
   return (
-    <Canvas pointerEvents="none" style={{ width: LINE_WIDTH, height: ISLAND_LINE_HEIGHT, opacity: LINE_ALPHA }}>
-      <Rect x={0} y={0} width={LINE_WIDTH} height={ISLAND_LINE_HEIGHT}>
-        <LinearGradient
-          start={vec(0, 0)}
-          end={vec(LINE_WIDTH, 0)}
-          colors={[rgba(color, 0), rgba(color, 1), rgba(color, 0)]}
-        />
-      </Rect>
-    </Canvas>
+    <Animated.View pointerEvents="none" style={lineStyle}>
+      <Canvas style={{ width: LINE_WIDTH, height: ISLAND_LINE_HEIGHT }}>
+        <Rect x={0} y={0} width={LINE_WIDTH} height={ISLAND_LINE_HEIGHT}>
+          <LinearGradient
+            start={vec(0, 0)}
+            end={vec(LINE_WIDTH, 0)}
+            colors={[rgba(color, 0), rgba(color, 1), rgba(color, 0)]}
+          />
+        </Rect>
+      </Canvas>
+    </Animated.View>
   );
 }
 

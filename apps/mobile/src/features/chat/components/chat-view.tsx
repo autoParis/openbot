@@ -774,10 +774,15 @@ export function ChatView({
   const assisting = useAssistOverlay((state) => state.active);
   const [assistChat, setAssistChat] = useState(false);
   const voiceReady = liveAvailable && (usesGptLive || replyVoiceReady());
+  const voiceSettingsReady = useVoiceSettings((state) => state.ready);
+  const assistConnecting = assisting && (!voiceSettingsReady || (!gptLive.available && server?.state !== "online"));
   useEffect(() => {
-    if (!isFocused || !voiceRequest || !composerVoice?.available) return;
+    if (!isFocused || !voiceRequest || !composerVoice?.available || assistConnecting) return;
     if (!takeComposerVoice({ kind: target.kind, serverId: target.serverId, id: target.id })) return;
-    if (assisting) noteAssist(`voice ${liveOpen ? "already open" : voiceReady ? "starting" : "not set up"}`);
+    if (assisting)
+      noteAssist(
+        `voice ${liveOpen ? "already open" : voiceReady ? "starting" : "not set up"} (${usesGptLive ? "GPT Live" : "phone voice"})`,
+      );
     if (liveOpen) {
       if (assisting) setAssistChat(true);
       return;
@@ -798,7 +803,9 @@ export function ChatView({
     composerVoice,
     liveOpen,
     assisting,
+    assistConnecting,
     voiceReady,
+    usesGptLive,
     target.kind,
     target.serverId,
     target.id,
