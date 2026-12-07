@@ -7,6 +7,8 @@ import X from "lucide-react-native/icons/x";
 import { type ReactNode, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
+  Easing,
+  ReduceMotion,
   type SharedValue,
   useAnimatedStyle,
   useDerivedValue,
@@ -47,7 +49,8 @@ const BAR_MAX = 18;
 const BAR_MIN = 4;
 const IDLE_MS = 900;
 const PULSE_MS = 700;
-const MAX_WIDTH = 340;
+const FADE_MS = 240;
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
 function rgba([r, g, b]: readonly [number, number, number], alpha: number): string {
   return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
@@ -190,28 +193,21 @@ export function IslandLine({ palette }: { palette: VoicePalette | null }) {
   );
 }
 
-function Shell({
+export function IslandFrame({
   label,
-  palette,
-  level,
   onLongPress,
   children,
 }: {
   label: string;
-  palette: VoicePalette | null;
-  level?: SharedValue<number>;
   onLongPress: () => void;
   children: ReactNode;
 }) {
-  const [width, setWidth] = useState(0);
   return (
     <Pressable
       accessibilityLabel={label}
       onLongPress={onLongPress}
-      onLayout={({ nativeEvent }) => setWidth(Math.round(nativeEvent.layout.width))}
       style={{
-        height: ISLAND_HEIGHT,
-        maxWidth: MAX_WIDTH,
+        flex: 1,
         borderRadius: ISLAND_HEIGHT / 2,
         overflow: "hidden",
         backgroundColor: ISLAND_COLOR,
@@ -220,6 +216,31 @@ function Shell({
         elevation: 14,
       }}
     >
+      {children}
+    </Pressable>
+  );
+}
+
+function Layer({
+  palette,
+  level,
+  children,
+}: {
+  palette: VoicePalette | null;
+  level?: SharedValue<number>;
+  children: ReactNode;
+}) {
+  const [width, setWidth] = useState(0);
+  const shown = useSharedValue(0);
+  useEffect(() => {
+    shown.set(withTiming(1, { duration: FADE_MS, easing: EASE_OUT, reduceMotion: ReduceMotion.System }));
+  }, [shown]);
+  const style = useAnimatedStyle(() => ({ opacity: shown.get() }));
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, style]}
+      onLayout={({ nativeEvent }) => setWidth(Math.round(nativeEvent.layout.width))}
+    >
       {width > 0 ? <Glow width={width} color={palette?.[1] ?? NEUTRAL} level={level} /> : null}
       <View
         accessibilityRole="toolbar"
@@ -227,7 +248,7 @@ function Shell({
       >
         {children}
       </View>
-    </Pressable>
+    </Animated.View>
   );
 }
 
@@ -239,39 +260,27 @@ function CloseButton({ label, onPress }: { label: string; onPress: () => void })
   );
 }
 
-export function AssistIslandWaiting({
-  label,
-  onClose,
-  onLongPress,
-}: {
-  label: string;
-  onClose: () => void;
-  onLongPress: () => void;
-}) {
+export function AssistIslandWaiting({ onClose }: { onClose: () => void }) {
   const { t } = useText();
   return (
-    <Shell label={label} palette={null} onLongPress={onLongPress}>
+    <Layer palette={null}>
       <PulseDot color={TEXT} />
-      <Typography.Paragraph numberOfLines={1} type="body-sm" style={{ color: TEXT, fontWeight: "600", flexShrink: 1 }}>
+      <Typography.Paragraph numberOfLines={1} type="body-sm" style={{ flex: 1, color: TEXT, fontWeight: "600" }}>
         {t("mobile.settings.assistAgent.starting")}
       </Typography.Paragraph>
       <CloseButton label={t("mobile.chat.liveVoice.end")} onPress={onClose} />
-    </Shell>
+    </Layer>
   );
 }
 
 export function AssistIsland({
-  label,
   voice,
   status,
   palette,
-  onLongPress,
 }: {
-  label: string;
   voice: ComposerVoice;
   status: string;
   palette: VoicePalette;
-  onLongPress: () => void;
 }) {
   const { t } = useText();
   const seconds = useSeconds();
@@ -280,9 +289,9 @@ export function AssistIsland({
   const color = rgba(palette[1], 1);
   const replying = voice.trailing.enabled;
   return (
-    <Shell label={label} palette={palette} level={voice.level} onLongPress={onLongPress}>
+    <Layer palette={palette} level={voice.level}>
       <VoiceBars level={voice.level} color={color} />
-      <View style={{ flexShrink: 1, minWidth: 0 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Typography.Paragraph numberOfLines={1} type="body-sm" style={{ color: TEXT, fontWeight: "600" }}>
           {status}
         </Typography.Paragraph>
@@ -319,6 +328,6 @@ export function AssistIsland({
         </IslandButton>
         <CloseButton label={voice.leading.label} onPress={voice.leading.onPress} />
       </View>
-    </Shell>
+    </Layer>
   );
 }

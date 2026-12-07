@@ -12,3 +12,5 @@
   agent again.
 - Android: the assistant bar is a small black pill. It shows the agent's colour, moves with your
   voice and shows how long you talk. The ring around the agent and the swipe hint are removed.
+- Android: the agents in the assistant follow your finger when you swipe and move smoothly into
+  place. The assistant bar is wider and changes smoothly when you change the agent.

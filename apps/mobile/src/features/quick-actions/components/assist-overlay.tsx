@@ -1,8 +1,6 @@
-import { Typography } from "heroui-native";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import { useText } from "@/shared/lib/text";
 import {
   finishAssistOverlay,
@@ -12,56 +10,23 @@ import {
   useAssistOverlay,
 } from "../model/assist-overlay";
 import { type AssistChoice, useAssistAgent } from "../model/recent-agents";
+import { AssistCarousel } from "./assist-carousel";
 import {
   AssistIsland,
   AssistIslandWaiting,
   ISLAND_HEIGHT,
   ISLAND_LINE_GAP,
   ISLAND_LINE_HEIGHT,
+  IslandFrame,
   IslandLine,
 } from "./assist-island";
 
 const ISLAND_MARGIN = 28;
 const START_TIMEOUT_MS = 15_000;
 const BACKDROP = "rgba(0, 0, 0, 0.4)";
-const MAIN_AVATAR = 150;
-const SIDE_AVATAR = 72;
-const DOT = 6;
-const SWIPE_DISTANCE = 40;
-const SWIPE_START = 12;
+const ISLAND_SIDE = 24;
+const ISLAND_MAX_WIDTH = 380;
 const CAROUSEL_GAP = 24;
-const ON_DIM = "#ffffff";
-const SHADOW = "rgba(0, 0, 0, 0.8)";
-
-function ChoiceAvatar({ choice, size }: { choice: AssistChoice; size: number }) {
-  const scope = useAssistAgent((state) => state.scope);
-  if (!scope) return <View style={{ width: size, height: size }} />;
-  return scope(
-    <BloubAvatarPreview
-      agentId={choice.agentId}
-      serverId={choice.serverId}
-      seed={choice.seed}
-      hue={choice.hue}
-      color={choice.color}
-      size={size}
-    />,
-  );
-}
-
-function SideAgent({ choice, label }: { choice: AssistChoice | undefined; label: string }) {
-  if (!choice) return <View style={{ width: SIDE_AVATAR, height: SIDE_AVATAR }} />;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={8}
-      onPress={() => switchAssistAgent(choice)}
-      style={{ opacity: 0.55 }}
-    >
-      <ChoiceAvatar choice={choice} size={SIDE_AVATAR} />
-    </Pressable>
-  );
-}
 
 function withoutName(title: string, name: string): string {
   const prefix = `${name} · `;
@@ -71,6 +36,7 @@ function withoutName(title: string, name: string): string {
 export function AssistOverlay() {
   const { t } = useText();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const active = useAssistOverlay((state) => state.active);
   const closing = useAssistOverlay((state) => state.closing);
   const switches = useAssistOverlay((state) => state.switches);
@@ -89,28 +55,6 @@ export function AssistOverlay() {
   const found = choices.findIndex((choice) => choice.agentId === agentId);
   const index = found >= 0 ? found : agentId === null && choices.length > 0 ? 0 : -1;
   const current = index >= 0 ? choices[index] : undefined;
-  const previous = index > 0 ? choices[index - 1] : undefined;
-  const next = index >= 0 ? choices[index + 1] : undefined;
-  const swipeTargets = useRef({ previous, next });
-  swipeTargets.current = { previous, next };
-
-  const swipe = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_event, gesture) =>
-          Math.abs(gesture.dx) > SWIPE_START && Math.abs(gesture.dx) > Math.abs(gesture.dy),
-        onPanResponderRelease: (_event, gesture) => {
-          const target =
-            gesture.dx <= -SWIPE_DISTANCE
-              ? swipeTargets.current.next
-              : gesture.dx >= SWIPE_DISTANCE
-                ? swipeTargets.current.previous
-                : undefined;
-          if (target) switchAssistAgent(target);
-        },
-      }),
-    [],
-  );
 
   useEffect(() => {
     if (!active || closing || !entry) {
@@ -151,8 +95,7 @@ export function AssistOverlay() {
   });
 
   if (!active) return null;
-  const talkTo = (choice: AssistChoice | undefined) =>
-    choice ? t("mobile.settings.assistAgent.talkTo", { name: choice.name }) : "";
+  const islandWidth = Math.min(width - insets.left - insets.right - ISLAND_SIDE * 2, ISLAND_MAX_WIDTH);
   const islandBottom = insets.bottom + ISLAND_MARGIN;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={closing ? "none" : "auto"}>
@@ -164,50 +107,14 @@ export function AssistOverlay() {
       />
       {current ? (
         <View
-          {...swipe.panHandlers}
           style={{
             position: "absolute",
             left: 0,
             right: 0,
             bottom: islandBottom + ISLAND_HEIGHT + ISLAND_LINE_GAP + ISLAND_LINE_HEIGHT + CAROUSEL_GAP,
-            alignItems: "center",
-            gap: 12,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 20 }}>
-            <SideAgent choice={previous} label={talkTo(previous)} />
-            <View accessible accessibilityLabel={current.name}>
-              <ChoiceAvatar choice={current} size={MAIN_AVATAR} />
-            </View>
-            <SideAgent choice={next} label={talkTo(next)} />
-          </View>
-          <Typography.Paragraph
-            numberOfLines={1}
-            type="body"
-            style={{ color: ON_DIM, fontWeight: "600", maxWidth: 260, textShadowColor: SHADOW, textShadowRadius: 6 }}
-          >
-            {current.name}
-          </Typography.Paragraph>
-          {choices.length > 1 ? (
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={{ flexDirection: "row", gap: 6 }}
-            >
-              {choices.map((choice, position) => (
-                <View
-                  key={`${choice.serverId}/${choice.agentId}`}
-                  style={{
-                    width: DOT,
-                    height: DOT,
-                    borderRadius: DOT / 2,
-                    backgroundColor: ON_DIM,
-                    opacity: position === index ? 1 : 0.4,
-                  }}
-                />
-              ))}
-            </View>
-          ) : null}
+          <AssistCarousel choices={choices} index={index} onSelect={switchAssistAgent} />
         </View>
       ) : null}
       <View
@@ -220,22 +127,20 @@ export function AssistOverlay() {
           gap: ISLAND_LINE_GAP,
         }}
       >
-        {entry ? (
-          <AssistIsland
-            key={entry.agentId}
-            label={t("mobile.settings.assistAgent.openApp")}
-            voice={entry.voice}
-            status={withoutName(entry.voice.bar.title, current?.name ?? "")}
-            palette={entry.palette}
-            onLongPress={openAssistInApp}
-          />
-        ) : (
-          <AssistIslandWaiting
-            label={t("mobile.settings.assistAgent.openApp")}
-            onClose={close}
-            onLongPress={openAssistInApp}
-          />
-        )}
+        <View style={{ width: islandWidth, height: ISLAND_HEIGHT }}>
+          <IslandFrame label={t("mobile.settings.assistAgent.openApp")} onLongPress={openAssistInApp}>
+            {entry ? (
+              <AssistIsland
+                key={entry.agentId}
+                voice={entry.voice}
+                status={withoutName(entry.voice.bar.title, current?.name ?? "")}
+                palette={entry.palette}
+              />
+            ) : (
+              <AssistIslandWaiting key="waiting" onClose={close} />
+            )}
+          </IslandFrame>
+        </View>
         <IslandLine palette={entry?.palette ?? null} />
       </View>
     </View>
