@@ -1,4 +1,6 @@
+import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
+import type { ReactNode } from "react";
 import { create } from "zustand";
 import { accountScope } from "@/shared/lib/account-scope";
 import type { RecentAgent } from "./quick-action-items";
@@ -28,7 +30,21 @@ export function noteChatOpened(agentId: string): void {
   useOpenedChat.setState({ agentId });
 }
 
-export const useAssistAgent = create<{ agent: RecentAgent | null }>(() => ({ agent: null }));
+export interface AssistChoice extends RecentAgent {
+  seed: string;
+  hue: AvatarHue | null;
+  color: AvatarColor | null;
+}
+
+export const useAssistAgent = create<{
+  agent: RecentAgent | null;
+  choices: AssistChoice[];
+  scope: ((node: ReactNode) => ReactNode) | null;
+}>(() => ({
+  agent: null,
+  choices: [],
+  scope: null,
+}));
 
 export function waitForAssistAgent(timeoutMs: number): Promise<RecentAgent | null> {
   const known = useAssistAgent.getState().agent;

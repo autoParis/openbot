@@ -2,6 +2,7 @@ import type { RemoteWorkspacePreferences } from "@openbot/team-client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { supportLog, supportLogValue } from "@/features/support/model/support-log";
+import { useWorkspaceSelectorScope } from "@/features/workspace/context/workspace-store";
 import type { MobileAgent, MobileServer } from "@/features/workspace/model/workspace-types";
 import * as LockedKeychain from "@/shared/lib/locked-keychain";
 import { useText } from "@/shared/lib/text";
@@ -13,6 +14,7 @@ import { decodeRecentAgents, recentAgentsKey, useAssistAgent, useOpenedChat } fr
 import { publishQuickActions } from "./quick-actions-native";
 
 const NO_IDS: readonly string[] = [];
+const ASSIST_CHOICE_LIMIT = 5;
 
 interface QuickActionsSyncProps {
   apiUrl: string;
@@ -75,6 +77,7 @@ export function QuickActionsSync({
   }, [current, key, kinds, servers, activeServerId, t]);
 
   const pinned = useAssistAgentChoice((state) => state.target);
+  const workspaceScope = useWorkspaceSelectorScope();
 
   useEffect(() => {
     flushAssistNotes();
@@ -89,12 +92,18 @@ export function QuickActionsSync({
     const pinnedAgent = pinned
       ? agents.find((agent) => agent.serverId === pinned.serverId && agent.id === pinned.agentId)
       : undefined;
-    useAssistAgent.setState({
-      agent: pinnedAgent
-        ? { serverId: pinnedAgent.serverId, agentId: pinnedAgent.id, name: pinnedAgent.name }
-        : (current[0] ?? firstVisibleAgent(agents, activeServerId, hiddenIds)),
+    const agent = pinnedAgent
+      ? { serverId: pinnedAgent.serverId, agentId: pinnedAgent.id, name: pinnedAgent.name }
+      : (current[0] ?? firstVisibleAgent(agents, activeServerId, hiddenIds));
+    const others = current.filter(
+      (recent) => !agent || recent.serverId !== agent.serverId || recent.agentId !== agent.agentId,
+    );
+    const choices = (agent ? [agent, ...others] : others).slice(0, ASSIST_CHOICE_LIMIT).flatMap((recent) => {
+      const found = agents.find((item) => item.serverId === recent.serverId && item.id === recent.agentId);
+      return found ? [{ ...recent, seed: found.avatarSeed, hue: found.avatarHue, color: found.avatarColor }] : [];
     });
-  }, [current, pinned, agents, activeServerId, hiddenIds]);
+    useAssistAgent.setState({ agent, choices, scope: workspaceScope });
+  }, [current, pinned, agents, activeServerId, hiddenIds, workspaceScope]);
 
   return null;
 }

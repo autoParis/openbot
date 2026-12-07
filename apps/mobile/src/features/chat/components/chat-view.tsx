@@ -854,8 +854,9 @@ export function ChatView({
   const palette = useMemo(() => voicePalette(voiceColors, dark), [voiceColors, dark]);
   const accent = useMemo(() => voiceAccent(palette), [palette]);
   useEffect(() => {
-    if (assistChat && composerVoice) showAssistVoice({ voice: composerVoice, avatar: voiceAvatar, palette, accent });
-  }, [assistChat, composerVoice, voiceAvatar, palette, accent]);
+    if (assistChat && composerVoice)
+      showAssistVoice({ agentId: target.id, voice: composerVoice, avatar: voiceAvatar, palette, accent });
+  }, [assistChat, composerVoice, voiceAvatar, palette, accent, target.id]);
   useEffect(() => {
     conversationAnalytics.update(
       isFocused && foregroundVisit,

@@ -19,7 +19,12 @@ import { setLiveActivityNavigator } from "@/features/live-activity/model/live-ac
 import { HomeOnboardingProvider, useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
 import type { NotificationTarget, WorkflowTarget } from "@/features/push-notifications/push-notifications-native.types";
 import { useNotificationTaps } from "@/features/push-notifications/use-notification-taps";
-import { noteAssist, noteAssistAgent, openAssistInApp } from "@/features/quick-actions/model/assist-overlay";
+import {
+  noteAssist,
+  noteAssistAgent,
+  openAssistInApp,
+  setAssistSwitcher,
+} from "@/features/quick-actions/model/assist-overlay";
 import type { QuickActionTarget } from "@/features/quick-actions/model/quick-action-items";
 import { waitForAssistAgent } from "@/features/quick-actions/model/recent-agents";
 import { shareOpenBot } from "@/features/quick-actions/model/share-app";
@@ -224,6 +229,13 @@ function AuthenticatedStack() {
       ),
     [showChat],
   );
+  useEffect(() => {
+    setAssistSwitcher((agent) => {
+      requestComposerVoice({ serverId: agent.serverId, agentId: agent.agentId });
+      openFromOutside(agent.agentId, agent.serverId);
+    });
+    return () => setAssistSwitcher(null);
+  }, [openFromOutside]);
   const openQuickAction = useCallback(
     (target: QuickActionTarget) => {
       if (target.type === "chat") {
