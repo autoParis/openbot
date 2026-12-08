@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { VoiceCallBar } from "@/features/chat/components/voice-call-bar";
 import { useText } from "@/shared/lib/text";
 import {
   finishAssistOverlay,
@@ -12,7 +13,6 @@ import {
 import { type AssistChoice, useAssistAgent } from "../model/recent-agents";
 import { AssistCarousel } from "./assist-carousel";
 import {
-  AssistIsland,
   AssistIslandWaiting,
   ISLAND_HEIGHT,
   ISLAND_LINE_GAP,
@@ -27,11 +27,6 @@ const BACKDROP = "rgba(0, 0, 0, 0.4)";
 const ISLAND_SIDE = 24;
 const ISLAND_MAX_WIDTH = 380;
 const CAROUSEL_GAP = 24;
-
-function withoutName(title: string, name: string): string {
-  const prefix = `${name} · `;
-  return name && title.startsWith(prefix) ? title.slice(prefix.length) : title;
-}
 
 export function AssistOverlay() {
   const { t } = useText();
@@ -130,11 +125,13 @@ export function AssistOverlay() {
         <View style={{ width: islandWidth, height: ISLAND_HEIGHT }}>
           <IslandFrame label={t("mobile.settings.assistAgent.openApp")} onLongPress={openAssistInApp}>
             {entry ? (
-              <AssistIsland
+              <VoiceCallBar
                 key={entry.agentId}
                 voice={entry.voice}
-                status={withoutName(entry.voice.bar.title, current?.name ?? "")}
+                bar={entry.voice.bar}
+                avatar={entry.avatar}
                 palette={entry.palette}
+                accent={entry.accent}
               />
             ) : (
               <AssistIslandWaiting key="waiting" onClose={close} />
